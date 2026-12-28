@@ -30,6 +30,9 @@ fail() {
 }
 ui() { osascript -e "tell application \"System Events\" to tell process \"Clippy\" to $1"; }
 key() { osascript -e "tell application \"System Events\" to $1"; }
+# Lets go of ⌘ explicitly. On macOS 27 it can stay down, which turns the next click on the
+# icon into a ⌘-click. That one moves menu bar icons and never reaches Clippy.
+command_key() { osascript -e 'tell application "System Events"' -e "$1 using command down" -e 'key up command' -e 'end tell'; }
 # Menu bar 1 is the app's own (hidden) menu, menu bar 2 holds the status icon.
 # Clippy only sees copies made after it started, so wait for its icon.
 launch() {
@@ -46,10 +49,9 @@ function run([x, y]) {
   const point = $.CGPointMake(Number(x), Number(y))
   for (const type of [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) {
     const event = $.CGEventCreateMouseEvent($(), type, point, $.kCGMouseButtonLeft)
-    // A ⌘ left over from the last shortcut would make this a ⌘-click, which moves menu bar icons.
     $.CGEventSetFlags(event, 0)
     $.CGEventPost($.kCGHIDEventTap, event)
-    delay(0.1)
+    delay(0.3)
   }
 }
 JXA
@@ -101,13 +103,13 @@ expect_clipboard 'Meet at the coffee place at 10:30'
 expect_closed
 
 open_history # The coffee item is now first, the fox second.
-key 'keystroke "2" using command down'
+command_key 'keystroke "2"'
 expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 expect_closed
 
 open_history
 key 'key code 125' # Down, to the coffee item
-key 'keystroke "p" using command down'; sleep 1
+command_key 'keystroke "p"'; sleep 1
 screencapture -x "$shots/pinned.png"
 key 'key code 53' # Escape
 expect_closed
@@ -127,7 +129,7 @@ expect_open
 open -a TextEdit # Switching apps closes it too.
 expect_closed
 osascript -e 'quit app "TextEdit"' -e 'tell app "Finder" to activate'; sleep 1
-recorded copy x; open_history; key 'key code 51 using command down'; key 'key code 53'; expect_closed # Copy, then delete
+recorded copy x; open_history; command_key 'key code 51'; key 'key code 53'; expect_closed # Copy, then delete
 mouse_click "${icon[@]}"
 expect_open
 IFS=, read -r panel_x panel_y < <(position 'window 1')
@@ -156,7 +158,7 @@ pkill -x Clippy; sleep 1
 defaults delete io.github.stefanmihalache.clippy
 launch
 open_history
-key 'keystroke "1" using command down' # Pinned items come first, also after a relaunch.
+command_key 'keystroke "1"' # Pinned items come first, also after a relaunch.
 expect_clipboard 'Meet at the coffee place at 10:30'
 
 ps -o rss=,%cpu= -p "$(pgrep -x Clippy)" | awk '{printf "Memory: %.0f MB, CPU: %s%%\n", $1 / 1024, $2}'

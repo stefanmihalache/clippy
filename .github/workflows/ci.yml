@@ -34,6 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26, macos-26-intel, xcode-27]
+        round: [1, 2, 3] # Temporary, to catch tests that fail now and then.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -47,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots-${{ matrix.os }}
+          name: screenshots-${{ matrix.os }}-${{ matrix.round }}
           path: build/screenshots
           if-no-files-found: ignore
 
