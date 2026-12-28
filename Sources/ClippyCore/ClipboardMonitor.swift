@@ -43,9 +43,12 @@ public final class ClipboardMonitor {
     public func check() {
         let changeCount = client.changeCount
         guard changeCount != lastChangeCount else { return }
+        let isIgnored = isPaused || activeApp.map(ignoredApps.contains) ?? false
+        // Apps first clear the clipboard and then fill it, and only clearing moves the counter.
+        // Caught in between, leave the change for the next check instead of missing the copy.
+        if !isIgnored && client.isEmpty { return }
         lastChangeCount = changeCount
-        if let activeApp, ignoredApps.contains(activeApp) { return }
-        guard !isPaused, let clip = client.read() else { return }
+        guard !isIgnored, let clip = client.read() else { return }
         store.add(clip)
     }
 }

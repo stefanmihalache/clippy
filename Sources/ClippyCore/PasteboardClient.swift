@@ -24,6 +24,7 @@ public struct PasteboardClient {
     }
 
     public var changeCount: Int { pasteboard.changeCount }
+    public var isEmpty: Bool { pasteboard.types?.isEmpty ?? true }
 
     /// The current contents, or nil if they are empty, private, unsupported or too large.
     public func read() -> Clip? {

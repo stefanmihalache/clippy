@@ -92,6 +92,16 @@ final class PasteboardTests: XCTestCase {
         }
     }
 
+    func testCopyCaughtHalfwayIsRecordedOnTheNextCheck() {
+        withMonitor { monitor, store, _ in
+            pasteboard.clearContents()
+            monitor.check()
+            pasteboard.setString("late", forType: .string)
+            monitor.check()
+            XCTAssertEqual(store.items.map(\.text), ["late"])
+        }
+    }
+
     func testIgnoredAppsCanBeAddedAndRemoved() {
         withMonitor(activeApp: "com.example.Notes") { monitor, store, ignoredApps in
             ignoredApps.add("com.example.notes")
