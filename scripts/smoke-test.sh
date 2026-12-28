@@ -80,7 +80,7 @@ screencapture -x "$shots/first-open.png"
 IFS=, read -r panel_x panel_y < <(position 'window 1')
 mouse_click $((panel_x + 300)) $((panel_y + 58)) # Start at Login
 sudo sfltool dumpbtm | grep -A8 -i 'Name: *Clippy' | tee /dev/stderr | grep -q 'Disposition: \[enabled' || fail 'Clippy was not registered to start at login'
-key 'key code 53'; sleep 1
+key 'key code 53'; expect_closed
 
 open_history
 screencapture -x "$shots/open.png"
@@ -97,13 +97,13 @@ expect_closed
 open_history # The coffee item is now first, the fox second.
 key 'keystroke "2" using command down'
 expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
+expect_closed
 
 open_history
 key 'key code 125' # Down, to the coffee item
 key 'keystroke "p" using command down'; sleep 1
 screencapture -x "$shots/pinned.png"
 key 'key code 53' # Escape
-sleep 1
 expect_closed
 
 IFS=, read -r icon_x icon_y < <(position 'menu bar item 1 of menu bar 2')
@@ -116,7 +116,7 @@ mouse_click "${icon[@]}"
 expect_open
 mouse_click 100 400
 expect_closed
-recorded copy x; open_history; key 'key code 51 using command down'; key 'key code 53'; sleep 1 # Copy, then delete
+recorded copy x; open_history; key 'key code 51 using command down'; key 'key code 53'; expect_closed # Copy, then delete
 mouse_click "${icon[@]}"
 expect_open
 IFS=, read -r panel_x panel_y < <(position 'window 1')
@@ -126,13 +126,14 @@ expect_closed
 
 open_history
 mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
+sleep 3 # Menus can't be polled, and take a while to appear on slow machines.
 screencapture -x "$shots/options.png"
 # One letter selects Ignored Apps. More letters can arrive too slowly to count as one word.
-key 'keystroke "i"'; sleep 1; screencapture -x "$shots/options-typed.png"; key 'key code 124'; sleep 2 # Right arrow opens the submenu
+key 'keystroke "i"'; sleep 2; screencapture -x "$shots/options-typed.png"; key 'key code 124'; sleep 4 # Right arrow opens the submenu
 screencapture -x "$shots/ignored-apps.png"
 key 'key code 36' # The first entry ignores the app in front, which is Finder here.
 wait_for finder_is_ignored
-key 'key code 53'
+key 'key code 53'; expect_closed
 copy 'copied while Finder is ignored'; sleep 3
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 2
 open_history
