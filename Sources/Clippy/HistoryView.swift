@@ -17,7 +17,7 @@ struct HistoryView: View {
         let items = browser.visibleItems
         VStack(spacing: 0) {
             searchField
-            if ClipboardAccess.isDenied { accessWarning }
+            if let warning = ClipboardAccess.warning { accessWarning(warning) }
             if !answeredStartAtLogin && !StartAtLogin.isEnabled { startAtLoginOffer }
             if items.isEmpty { emptyState } else { list(items) }
             footer(count: items.count)
@@ -102,11 +102,11 @@ struct HistoryView: View {
         .padding(.bottom, 10)
     }
 
-    private var accessWarning: some View {
+    private func accessWarning(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("macOS is blocking Clippy from reading the clipboard, so new copies aren't recorded.")
+            Text(message)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Open Privacy & Security") { ClipboardAccess.openSettings() }
+            Button("Open System Settings") { ClipboardAccess.openSettings() }
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -206,19 +206,26 @@ private struct Thumbnail: View {
     }
 }
 
-/// Newer macOS versions let people block apps from reading the clipboard.
+/// macOS can restrict which apps read the clipboard in the background. Apple has built this
+/// but not switched it on everywhere. "Allow" in its alert covers a single read, so a
+/// clipboard manager needs the permanent setting, which people have to find in System Settings.
+/// Clippy needs no other permission.
 @MainActor
 private enum ClipboardAccess {
-    static var isDenied: Bool {
-        if #available(macOS 15.4, *) {
-            return NSPasteboard.general.accessBehavior == .alwaysDeny
+    static var warning: String? {
+        guard #available(macOS 15.4, *) else { return nil }
+        switch NSPasteboard.general.accessBehavior {
+        case .ask:
+            return "macOS asks every time Clippy reads the clipboard. To stop that, set Clippy to Allow under Paste from Other Apps."
+        case .alwaysDeny:
+            return "macOS is blocking Clippy, so new copies aren't recorded. Set Clippy to Allow under Paste from Other Apps."
+        default:
+            return nil
         }
-        return false
     }
 
     static func openSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy") {
-            NSWorkspace.shared.open(url)
-        }
+        let pane = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Pasteboard"
+        if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
     }
 }

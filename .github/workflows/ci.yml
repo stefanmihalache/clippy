@@ -10,7 +10,12 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        # xcode-27 is GitHub's name for its macOS 27 machine.
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -23,6 +28,9 @@ jobs:
       - name: Print screenshots (temporary)
         if: always()
         run: |
+          sw_vers
+          echo 'import AppKit; let p = NSPasteboard.general; print("ACCESS before", p.accessBehavior.rawValue, p.string(forType: .string) ?? "nil", "after", p.accessBehavior.rawValue)' > /tmp/a.swift
+          swift /tmp/a.swift || true
           for f in build/screenshots/*.png; do
             sips -s format jpeg -s formatOptions 75 -Z 1400 "$f" --out /tmp/s.jpg >/dev/null
             echo "IMG $(basename "$f") $(base64 -i /tmp/s.jpg | tr -d '\n')"
@@ -31,11 +39,11 @@ jobs:
         run: ditto -c -k --keepParent build/Clippy.app build/Clippy.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: Clippy
+          name: Clippy-${{ matrix.os }}
           path: build/Clippy.zip
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.os }}
           path: build/screenshots
           if-no-files-found: ignore

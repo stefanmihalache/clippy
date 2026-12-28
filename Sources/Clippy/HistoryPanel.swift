@@ -54,7 +54,7 @@ final class HistoryPanel: NSPanel {
             // Regular glass turns almost opaque at this size. Clear glass lets the desktop
             // through, and the tint keeps the text readable on busy backgrounds.
             glass.style = .clear
-            glass.tintColor = .windowBackgroundColor.withAlphaComponent(0.5)
+            glass.tintColor = .panelTint
             glass.cornerRadius = cornerRadius
             glass.contentView = content
             return glass
@@ -164,6 +164,15 @@ final class HistoryPanel: NSPanel {
             if browser.query.isEmpty { close() } else { browser.query = "" }
         }
         return true
+    }
+}
+
+private extension NSColor {
+    /// White text on dark glass needs a stronger tint when the desktop behind it is bright.
+    static let panelTint = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? .black.withAlphaComponent(0.65)
+            : .white.withAlphaComponent(0.5)
     }
 }
 

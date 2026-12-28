@@ -41,7 +41,12 @@ Clippy keeps text (with its formatting), images and files. It remembers the last
 - Copies made in Passwords, Keychain Access and other common password managers are not recorded. Change the list under **Ignored Apps** in the options menu.
 - Copies that any app marks as private are not recorded either.
 - macOS doesn't say which app made a copy, so Clippy goes by the app in front. A password copied from a menu bar pop-up or a browser extension counts as coming from the app behind it, and is only skipped if it is marked as private.
-- If macOS asks whether Clippy may read the clipboard, choose to always allow it. Clippy can't record anything otherwise.
+
+## Permissions
+
+Clippy only needs to read the clipboard. It doesn't ask for Accessibility, Full Disk Access or control of other apps.
+
+Since 15.4, macOS has been preparing to ask before apps read the clipboard in the background. If you see that alert, open **System Settings > Privacy & Security > Paste from Other Apps** and set Clippy to **Allow**. Choosing Allow in the alert itself only covers one copy. Clippy shows a reminder with a button to the right page when this needs your attention.
 
 ## Develop
 
