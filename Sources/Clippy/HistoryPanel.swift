@@ -16,7 +16,6 @@ final class HistoryPanel: NSPanel {
     private let onCopy: (HistoryItem) -> Void
     private var outsideClickMonitor: Any?
     private var iconFrame = NSRect.zero
-    private var pendingClose: DispatchWorkItem?
 
     init(
         browser: HistoryBrowser,
@@ -48,6 +47,13 @@ final class HistoryPanel: NSPanel {
             onStartAtLogin: onStartAtLogin
         ))
         contentView = Self.glass(around: host)
+
+        // Together with clicks outside, this covers every way of moving on to something else.
+        // Closing whenever the panel loses the keyboard would be simpler, but a notification
+        // can take the keyboard for a moment too.
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(movedOn), name: name, object: nil)
+        }
     }
 
     /// Liquid Glass where macOS has it, the classic translucent material before that.
@@ -116,28 +122,16 @@ final class HistoryPanel: NSPanel {
         }
     }
 
+    @objc private func movedOn() {
+        trace.notice("moved on visible=\(self.isVisible)")
+        if isVisible { close() }
+    }
+
     override func close() {
         trace.notice("close visible=\(self.isVisible)")
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         outsideClickMonitor = nil
-        pendingClose?.cancel()
-        pendingClose = nil
         super.close()
-    }
-
-    override func resignKey() {
-        super.resignKey()
-        trace.notice("resignKey visible=\(self.isVisible) onIcon=\(self.iconFrame.contains(NSEvent.mouseLocation))")
-        guard isVisible else { return }
-        guard iconFrame.contains(NSEvent.mouseLocation) else { return close() }
-        // Probably a click on the icon, whose action closes the panel in a moment. If not, the
-        // mouse was only resting there, for example while switching apps with the keyboard.
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { self?.close() }
-        }
-        pendingClose?.cancel()
-        pendingClose = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
     }
 
     override func sendEvent(_ event: NSEvent) {

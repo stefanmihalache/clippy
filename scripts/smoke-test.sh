@@ -123,6 +123,11 @@ mouse_click "${icon[@]}"
 expect_open
 mouse_click 100 400
 expect_closed
+mouse_click "${icon[@]}"
+expect_open
+open -a TextEdit # Switching apps closes it too.
+expect_closed
+osascript -e 'quit app "TextEdit"' -e 'tell app "Finder" to activate'; sleep 1
 recorded copy x; open_history; key 'key code 51 using command down'; key 'key code 53'; expect_closed # Copy, then delete
 mouse_click "${icon[@]}"
 expect_open
