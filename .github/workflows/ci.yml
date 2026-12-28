@@ -20,13 +20,6 @@ jobs:
         run: ./scripts/build-app.sh
       - name: Smoke test
         run: ./scripts/smoke-test.sh
-      - name: Print screenshots (temporary)
-        if: always()
-        run: |
-          for f in build/screenshots/*.png; do
-            sips -s format jpeg -s formatOptions 60 -Z 1400 "$f" --out /tmp/s.jpg >/dev/null
-            echo "IMG $(basename "$f") $(base64 -i /tmp/s.jpg | tr -d '\n')"
-          done
       - name: Zip app
         run: ditto -c -k --keepParent build/Clippy.app build/Clippy.zip
       - uses: actions/upload-artifact@v7
