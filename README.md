@@ -1,6 +1,6 @@
 # Clippy
 
-A lightweight clipboard manager for macOS. Click the paperclip in your menu bar and your history is right there.
+A lightweight clipboard manager for macOS. Click the clipboard icon in your menu bar and your history is right there.
 
 Inspired by [Maccy](https://github.com/p0deje/Maccy), written from scratch in Swift with no dependencies.
 
@@ -14,11 +14,11 @@ cd clippy
 ./scripts/install.sh
 ```
 
-This builds Clippy, copies it to `/Applications` and starts it. The first time you open the history, it offers to start at login. You can change that later under **Start at Login** in the options menu (right-click the paperclip).
+This builds Clippy, copies it to `/Applications` and starts it. The first time you open the history, it offers to start at login. You can change that later under **Start at Login** in the options menu (right-click the clipboard icon).
 
 ## Use
 
-Copy things as usual. Click the paperclip to see them, then click one to put it back on the clipboard and paste it with <kbd>⌘V</kbd>.
+Copy things as usual. Click the clipboard icon to see them, then click one to put it back on the clipboard and paste it with <kbd>⌘V</kbd>.
 
 | Key | Action |
 | --- | --- |
@@ -30,7 +30,7 @@ Copy things as usual. Click the paperclip to see them, then click one to put it 
 | <kbd>⌘⌫</kbd> | Delete the item |
 | <kbd>esc</kbd> | Clear the search, then close |
 
-Right-click the paperclip, or click the gear, to pause recording, choose apps to ignore, clear the history or quit.
+Right-click the clipboard icon, or click the gear, to pause recording, choose apps to ignore, clear the history or quit.
 
 Clippy keeps text (with its formatting), images and files. It remembers the last 200 items plus everything you pin, and skips anything over 50 MB. Search looks at the first 5,000 characters of each item.
 

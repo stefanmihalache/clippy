@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.mainMenu = makeMainMenu()
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "paperclip", accessibilityDescription: "Clippy")
+            button.image = .menuBarClipboard
             button.toolTip = "Clippy: clipboard history"
             button.target = self
             button.action = #selector(statusItemClicked)

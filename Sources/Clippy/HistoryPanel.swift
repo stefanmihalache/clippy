@@ -51,6 +51,10 @@ final class HistoryPanel: NSPanel {
         #if compiler(>=6.2) // NSGlassEffectView needs the macOS 26 SDK.
         if #available(macOS 26, *) {
             let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+            // Regular glass turns almost opaque at this size. Clear glass lets the desktop
+            // through, and the tint keeps the text readable on busy backgrounds.
+            glass.style = .clear
+            glass.tintColor = .windowBackgroundColor.withAlphaComponent(0.5)
             glass.cornerRadius = cornerRadius
             glass.contentView = content
             return glass
@@ -91,6 +95,8 @@ final class HistoryPanel: NSPanel {
 
         browser.reset()
         makeKeyAndOrderFront(nil)
+        // The first shadow is computed before the glass is drawn, which leaves dark corners.
+        DispatchQueue.main.async { [weak self] in self?.invalidateShadow() }
         if outsideClickMonitor == nil {
             outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]

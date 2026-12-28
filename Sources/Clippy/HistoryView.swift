@@ -77,7 +77,7 @@ struct HistoryView: View {
 
     private var emptyState: some View {
         VStack(spacing: 6) {
-            Image(systemName: browser.query.isEmpty ? "paperclip" : "magnifyingglass")
+            Image(systemName: browser.query.isEmpty ? "clipboard" : "magnifyingglass")
                 .font(.title)
                 .foregroundStyle(.tertiary)
             Text(browser.query.isEmpty ? "Copy something and it shows up here" : "Nothing matches your search")
@@ -172,8 +172,8 @@ private struct HistoryRow: View {
         }
         .padding(.horizontal, 8)
         .frame(height: item.kind == .image ? 48 : 28)
-        // A light tint instead of a solid color, so the glass shows through.
-        .background(.primary.opacity(isSelected ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 10))
+        // See-through, so the selection looks like part of the glass.
+        .background(Color.accentColor.opacity(isSelected ? 0.35 : 0), in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder private var icon: some View {
