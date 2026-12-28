@@ -10,11 +10,19 @@ data=$(mktemp -d)
 mkdir -p "$shots"
 trap 'pkill -x Clippy || true; rm -rf "$data"' EXIT
 
+# Slow machines need longer than a fixed sleep: retries a command for up to 20 seconds.
+wait_for() {
+  for _ in {1..40}; do
+    if "$@" >/dev/null 2>&1; then return; fi
+    sleep 0.5
+  done
+  fail "timed out waiting for: $*"
+}
 fail() { screencapture -x "$shots/failure.png" || true; echo "FAIL: $1" >&2; exit 1; }
 ui() { osascript -e "tell application \"System Events\" to tell process \"Clippy\" to $1"; }
 key() { osascript -e "tell application \"System Events\" to $1"; }
 # Menu bar 1 is the app's own (hidden) menu, menu bar 2 holds the status icon.
-click_icon() { ui 'click menu bar item 1 of menu bar 2' >/dev/null; sleep 1; }
+click_icon() { wait_for ui 'get menu bar item 1 of menu bar 2'; ui 'click menu bar item 1 of menu bar 2' >/dev/null; sleep 1; }
 # Real mouse clicks take a different path than the accessibility clicks above.
 mouse_click() {
   osascript -l JavaScript - "$1" "$2" <<'JXA'
@@ -29,6 +37,7 @@ function run([x, y]) {
 JXA
   sleep 1
 }
+finder_is_ignored() { defaults read io.github.stefanmihalache.clippy ignoredApps | grep -q com.apple.finder; }
 position() { ui "get position of $1" | tr -d ' '; }
 panel_count() { ui 'count windows'; }
 copy() { printf '%s' "$1" | pbcopy; sleep 1; }
@@ -98,17 +107,16 @@ expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going 
 click_icon
 mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
 screencapture -x "$shots/options.png"
-key 'keystroke "Ignored"'; key 'key code 124'; sleep 1 # Right arrow opens the submenu
+key 'keystroke "Ignored"'; sleep 1; key 'key code 124'; sleep 2 # Right arrow opens the submenu
 screencapture -x "$shots/ignored-apps.png"
 key 'key code 36' # The first entry ignores the app in front, which is Finder here.
-sleep 1
+wait_for finder_is_ignored
 key 'key code 53'
 copy 'copied while Finder is ignored'
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 2
 click_icon
 screencapture -x "$shots/dark.png"
 key 'key code 53'
-defaults read io.github.stefanmihalache.clippy ignoredApps | grep -q com.apple.finder || fail 'Finder was not added to the ignored apps'
 ! grep -q 'Finder is ignored' "$data/index.json" || fail 'a copy from an ignored app was recorded'
 
 pkill -x Clippy; sleep 1

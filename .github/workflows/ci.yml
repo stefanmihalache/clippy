@@ -44,6 +44,11 @@ jobs:
           path: build
       - run: ditto -x -k build/Clippy.zip build
       - run: ./scripts/smoke-test.sh
+      - name: Print the screenshot of a failure
+        if: failure()
+        run: |
+          sips -s format jpeg -s formatOptions 50 -Z 1200 build/screenshots/failure.png --out /tmp/s.jpg >/dev/null
+          echo "IMG failure.png $(base64 -i /tmp/s.jpg | tr -d '\n')"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
