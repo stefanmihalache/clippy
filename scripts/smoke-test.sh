@@ -13,7 +13,8 @@ trap 'pkill -x Clippy || true; rm -rf "$data"' EXIT
 fail() { screencapture -x "$shots/failure.png" || true; echo "FAIL: $1" >&2; exit 1; }
 ui() { osascript -e "tell application \"System Events\" to tell process \"Clippy\" to $1"; }
 key() { osascript -e "tell application \"System Events\" to $1"; }
-click_icon() { ui 'click menu bar item 1 of menu bar 1'; sleep 1; }
+# Menu bar 1 is the app's own (hidden) menu, menu bar 2 holds the status icon.
+click_icon() { ui 'click menu bar item 1 of menu bar 2' >/dev/null; sleep 1; }
 panel_count() { ui 'count windows'; }
 copy() { printf '%s' "$1" | pbcopy; sleep 1; }
 expect_clipboard() { sleep 1; [ "$(pbpaste)" = "$1" ] || fail "expected '$1' on the clipboard, got '$(pbpaste)'"; }
@@ -27,9 +28,7 @@ screencapture -x -c -R 0,0,600,400; sleep 2
 osascript -e "set the clipboard to POSIX file \"$PWD/README.md\""; sleep 1
 copy 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 
-ui 'get entire contents' || true
 click_icon
-ui 'get {role, subrole, title} of every UI element' || true
 [ "$(panel_count)" = 1 ] || fail 'clicking the icon did not open the history'
 screencapture -x "$shots/open.png"
 click_icon
