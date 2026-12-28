@@ -46,7 +46,10 @@ ObjC.import('CoreGraphics')
 function run([x, y]) {
   const point = $.CGPointMake(Number(x), Number(y))
   for (const type of [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) {
-    $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent($(), type, point, $.kCGMouseButtonLeft))
+    const event = $.CGEventCreateMouseEvent($(), type, point, $.kCGMouseButtonLeft)
+    // A ⌘ left over from the last shortcut would make this a ⌘-click, which moves menu bar icons.
+    $.CGEventSetFlags(event, 0)
+    $.CGEventPost($.kCGHIDEventTap, event)
     delay(0.1)
   }
 }
