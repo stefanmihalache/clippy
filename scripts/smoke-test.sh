@@ -51,21 +51,28 @@ JXA
 }
 finder_is_ignored() { defaults read io.github.stefanmihalache.clippy ignoredApps | grep -q com.apple.finder; }
 position() { ui "get position of $1" | tr -d ' '; }
-panel_count() { ui 'count windows'; }
-copy() { printf '%s' "$1" | pbcopy; sleep 1; }
-expect_clipboard() { sleep 1; [ "$(pbpaste)" = "$1" ] || fail "expected '$1' on the clipboard, got '$(pbpaste)'"; }
+panel_count_is() { [ "$(ui 'count windows')" = "$1" ]; }
+expect_open() { wait_for panel_count_is 1; }
+expect_closed() { wait_for panel_count_is 0; }
+item_count() { grep -o '"fingerprint"' "$data/index.json" 2>/dev/null | wc -l; }
+has_more_items_than() { [ "$(item_count)" -gt "$1" ]; }
+# Runs a command that copies something new, and waits until Clippy recorded it.
+recorded() { local before; before=$(item_count); "$@"; wait_for has_more_items_than "$before"; }
+copy() { printf '%s' "$1" | pbcopy; }
+clipboard_is() { [ "$(pbpaste)" = "$1" ]; }
+expect_clipboard() { wait_for clipboard_is "$1"; sleep 2; } # Clippy then moves the item to the top.
 
 # Something colorful behind the panel, to judge the glass by.
 wallpaper=$(find '/System/Library/Desktop Pictures' -maxdepth 1 -name '*.heic' | head -1)
 osascript -e "tell application \"System Events\" to set picture of every desktop to \"$wallpaper\"" || true
 
 launch
-copy 'Meet at the coffee place at 10:30'
-copy 'https://github.com/p0deje/Maccy'
-copy 'git commit -m "Ship it"'
-screencapture -x -c -R 0,0,600,400; sleep 2
-osascript -e "set the clipboard to POSIX file \"$PWD/README.md\""; sleep 1
-copy 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
+recorded copy 'Meet at the coffee place at 10:30'
+recorded copy 'https://github.com/p0deje/Maccy'
+recorded copy 'git commit -m "Ship it"'
+recorded screencapture -x -c -R 0,0,600,400
+recorded osascript -e "set the clipboard to POSIX file \"$PWD/README.md\""
+recorded copy 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 
 click_icon
 screencapture -x "$shots/first-open.png"
@@ -75,17 +82,17 @@ sudo sfltool dumpbtm | grep -A8 -i 'Name: *Clippy' | tee /dev/stderr | grep -q '
 key 'key code 53'; sleep 1
 
 click_icon
-[ "$(panel_count)" = 1 ] || fail 'clicking the icon did not open the history'
+expect_open
 screencapture -x "$shots/open.png"
 click_icon
-[ "$(panel_count)" = 0 ] || fail 'clicking the icon again did not close the history'
+expect_closed
 
 click_icon
 key 'keystroke "coffee"'; sleep 1
 screencapture -x "$shots/search.png"
 key 'key code 36' # Return
 expect_clipboard 'Meet at the coffee place at 10:30'
-[ "$(panel_count)" = 0 ] || fail 'copying an item did not close the history'
+expect_closed
 
 click_icon # The coffee item is now first, the fox second.
 key 'keystroke "2" using command down'
@@ -97,23 +104,23 @@ key 'keystroke "p" using command down'; sleep 1
 screencapture -x "$shots/pinned.png"
 key 'key code 53' # Escape
 sleep 1
-[ "$(panel_count)" = 0 ] || fail 'Escape did not close the history'
+expect_closed
 
 IFS=, read -r icon_x icon_y < <(position 'menu bar item 1 of menu bar 2')
 icon=($((icon_x + 12)) $((icon_y + 12)))
 mouse_click "${icon[@]}"
-[ "$(panel_count)" = 1 ] || fail 'a mouse click on the icon did not open the history'
+expect_open
 mouse_click "${icon[@]}"
-[ "$(panel_count)" = 0 ] || fail 'a second mouse click on the icon did not close the history'
+expect_closed
 mouse_click "${icon[@]}"
 mouse_click 100 400
-[ "$(panel_count)" = 0 ] || fail 'clicking elsewhere did not close the history'
-printf 'x' | pbcopy; sleep 1; click_icon; key 'key code 51 using command down'; key 'key code 53'; sleep 1 # Copy, then delete
+expect_closed
+recorded copy x; click_icon; key 'key code 51 using command down'; key 'key code 53'; sleep 1 # Copy, then delete
 mouse_click "${icon[@]}"
 IFS=, read -r panel_x panel_y < <(position 'window 1')
 mouse_click $((panel_x + 100)) $((panel_y + 92)) # The second row, below the pinned item.
 expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
-[ "$(panel_count)" = 0 ] || fail 'clicking an item did not close the history'
+expect_closed
 
 click_icon
 mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
@@ -124,7 +131,7 @@ screencapture -x "$shots/ignored-apps.png"
 key 'key code 36' # The first entry ignores the app in front, which is Finder here.
 wait_for finder_is_ignored
 key 'key code 53'
-copy 'copied while Finder is ignored'
+copy 'copied while Finder is ignored'; sleep 3
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 2
 click_icon
 screencapture -x "$shots/dark.png"
