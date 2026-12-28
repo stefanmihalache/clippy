@@ -1,0 +1,2 @@
+# clippy
+Macos clipboard manager
