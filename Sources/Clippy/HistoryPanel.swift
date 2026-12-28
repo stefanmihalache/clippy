@@ -3,7 +3,7 @@ import ClippyCore
 import SwiftUI
 import os
 
-private let trace = Logger(subsystem: "io.github.stefanmihalache.clippy", category: "trace")
+let trace = Logger(subsystem: "io.github.stefanmihalache.clippy", category: "trace")
 
 /// The drop-down under the menu bar icon. It takes keyboard input without
 /// activating Clippy, so the app you were typing in stays in front.
@@ -135,6 +135,7 @@ final class HistoryPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type != .mouseMoved { trace.notice("event \(event.type.rawValue) at=\(event.timestamp)") }
         if event.type == .keyDown, handleKey(event) { return }
         super.sendEvent(event)
     }
