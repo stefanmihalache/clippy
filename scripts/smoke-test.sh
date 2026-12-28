@@ -162,3 +162,4 @@ expect_clipboard 'Meet at the coffee place at 10:30'
 
 ps -o rss=,%cpu= -p "$(pgrep -x Clippy)" | awk '{printf "Memory: %.0f MB, CPU: %s%%\n", $1 / 1024, $2}'
 echo 'Smoke test passed'
+/usr/bin/log show --last 120s --style compact --predicate 'subsystem == "io.github.stefanmihalache.clippy"' | grep -E 'options|validate|ignored' || true
