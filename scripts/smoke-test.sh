@@ -24,7 +24,6 @@ fail() {
   trap - ERR
   echo "FAIL: $1 (lines ${BASH_LINENO[*]})" >&2
   screencapture -x "$shots/failure.png" || true
-  /usr/bin/log show --last 60s --style compact --predicate 'subsystem == "io.github.stefanmihalache.clippy"' >&2 || true
   # Shows what Clippy is busy with, in case it hangs.
   sample Clippy 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/^$/p' | head -80 >&2 || true
   exit 1
@@ -141,7 +140,7 @@ mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
 sleep 3 # Menus can't be polled, and take a while to appear on slow machines.
 screencapture -x "$shots/options.png"
 # One letter selects Ignored Apps. More letters can arrive too slowly to count as one word.
-key 'keystroke "i"'; sleep 2; screencapture -x "$shots/options-typed.png"; key 'key code 124'; sleep 4 # Right arrow opens the submenu
+key 'keystroke "i"'; sleep 2; key 'key code 124'; sleep 4 # Right arrow opens the submenu
 screencapture -x "$shots/ignored-apps.png"
 key 'key code 36' # The first entry ignores the app in front, which is Finder here.
 wait_for finder_is_ignored
@@ -162,4 +161,3 @@ expect_clipboard 'Meet at the coffee place at 10:30'
 
 ps -o rss=,%cpu= -p "$(pgrep -x Clippy)" | awk '{printf "Memory: %.0f MB, CPU: %s%%\n", $1 / 1024, $2}'
 echo 'Smoke test passed'
-/usr/bin/log show --last 120s --style compact --predicate 'subsystem == "io.github.stefanmihalache.clippy"' | grep -E 'options|validate|ignored' || true

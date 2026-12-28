@@ -1,9 +1,6 @@
 import AppKit
 import ClippyCore
 import SwiftUI
-import os
-
-let trace = Logger(subsystem: "io.github.stefanmihalache.clippy", category: "trace")
 
 /// The drop-down under the menu bar icon. It takes keyboard input without
 /// activating Clippy, so the app you were typing in stays in front.
@@ -84,7 +81,6 @@ final class HistoryPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     func toggle(below button: NSStatusBarButton) {
-        trace.notice("toggle visible=\(self.isVisible) event=\(NSApp.currentEvent?.type.rawValue ?? 0) at=\(NSApp.currentEvent?.timestamp ?? 0)")
         if isVisible {
             close()
         } else {
@@ -104,7 +100,6 @@ final class HistoryPanel: NSPanel {
 
         browser.reset()
         makeKeyAndOrderFront(nil)
-        trace.notice("shown visible=\(self.isVisible) key=\(self.isKeyWindow)")
         // The first shadow is computed before the glass is drawn, which leaves dark corners.
         DispatchQueue.main.async { [weak self] in self?.invalidateShadow() }
         if outsideClickMonitor == nil {
@@ -113,7 +108,6 @@ final class HistoryPanel: NSPanel {
             ) { [weak self] event in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    trace.notice("outside click \(event.locationInWindow.x),\(event.locationInWindow.y) icon=\(self.iconFrame.debugDescription) at=\(event.timestamp)")
                     // The icon has its own action. Closing here too would make it open the panel again.
                     // For events outside this app, locationInWindow is a position on the screen.
                     if !self.iconFrame.contains(event.locationInWindow) { self.close() }
@@ -123,19 +117,16 @@ final class HistoryPanel: NSPanel {
     }
 
     @objc private func movedOn() {
-        trace.notice("moved on visible=\(self.isVisible)")
         if isVisible { close() }
     }
 
     override func close() {
-        trace.notice("close visible=\(self.isVisible)")
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         outsideClickMonitor = nil
         super.close()
     }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type != .mouseMoved { trace.notice("event \(event.type.rawValue) at=\(event.timestamp)") }
         if event.type == .keyDown, handleKey(event) { return }
         super.sendEvent(event)
     }

@@ -89,8 +89,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: - Options menu
 
     private func showOptions() {
-        trace.notice("options start")
-        defer { trace.notice("options end") }
         let menu = NSMenu()
         menu.addItem(withTitle: "Pause Recording", action: #selector(togglePaused), keyEquivalent: "")
         let ignored = menu.addItem(withTitle: "Ignored Apps", action: nil, keyEquivalent: "")
@@ -103,7 +101,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for item in menu.items where item.action != nil && item.action != #selector(NSApplication.terminate) {
             item.target = self
         }
-        trace.notice("options built")
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
@@ -139,7 +136,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func toggleIgnoredApp(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
-        trace.notice("toggle ignored")
         monitor.check()
         if ignoredApps.contains(id) { ignoredApps.remove(id) } else { ignoredApps.add(id) }
     }
@@ -164,8 +160,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(togglePaused):
             menuItem.state = monitor.isPaused ? .on : .off
         case #selector(toggleStartAtLogin):
-            trace.notice("validate start")
-            defer { trace.notice("validate end") }
             menuItem.state = StartAtLogin.isEnabled ? .on : .off
         case #selector(clearHistory):
             return store.items.contains { !$0.isPinned }
