@@ -18,10 +18,22 @@ wait_for() {
   done
   fail "timed out waiting for: $*"
 }
-fail() { screencapture -x "$shots/failure.png" || true; echo "FAIL: $1" >&2; exit 1; }
+fail() {
+  echo "FAIL: $1" >&2
+  screencapture -x "$shots/failure.png" || true
+  # Shows what Clippy is busy with, in case it hangs.
+  sample Clippy 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/^$/p' | head -80 >&2 || true
+  exit 1
+}
 ui() { osascript -e "tell application \"System Events\" to tell process \"Clippy\" to $1"; }
 key() { osascript -e "tell application \"System Events\" to $1"; }
 # Menu bar 1 is the app's own (hidden) menu, menu bar 2 holds the status icon.
+# Clippy only sees copies made after it started, so wait for its icon.
+launch() {
+  open --env CLIPPY_DATA_DIR="$data" build/Clippy.app
+  wait_for ui 'get menu bar item 1 of menu bar 2'
+  sleep 1
+}
 click_icon() { wait_for ui 'get menu bar item 1 of menu bar 2'; ui 'click menu bar item 1 of menu bar 2' >/dev/null; sleep 1; }
 # Real mouse clicks take a different path than the accessibility clicks above.
 mouse_click() {
@@ -47,8 +59,7 @@ expect_clipboard() { sleep 1; [ "$(pbpaste)" = "$1" ] || fail "expected '$1' on 
 wallpaper=$(find '/System/Library/Desktop Pictures' -maxdepth 1 -name '*.heic' | head -1)
 osascript -e "tell application \"System Events\" to set picture of every desktop to \"$wallpaper\"" || true
 
-open --env CLIPPY_DATA_DIR="$data" build/Clippy.app
-sleep 3
+launch
 copy 'Meet at the coffee place at 10:30'
 copy 'https://github.com/p0deje/Maccy'
 copy 'git commit -m "Ship it"'
@@ -122,7 +133,7 @@ key 'key code 53'
 
 pkill -x Clippy; sleep 1
 defaults delete io.github.stefanmihalache.clippy
-open --env CLIPPY_DATA_DIR="$data" build/Clippy.app; sleep 3
+launch
 click_icon
 key 'keystroke "1" using command down' # Pinned items come first, also after a relaunch.
 expect_clipboard 'Meet at the coffee place at 10:30'
