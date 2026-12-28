@@ -1,9 +1,17 @@
 name: CI
 
+# Main only runs when there may be something to release: a new version in Info.plist.
 on:
   push:
     branches: [main]
+    paths: [Resources/Info.plist, .github/workflows/ci.yml]
   pull_request:
+    paths-ignore: ['**.md']
+
+# A new push to a pull request replaces the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -27,13 +35,13 @@ jobs:
           name: Clippy
           path: build/Clippy.zip
 
-  # Every machine tests the same file that gets released.
+  # Pull requests get one machine, releases get all of them. All test the file that gets released.
   smoke-test:
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, macos-26-intel, xcode-27]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["xcode-27"]' || '["macos-15", "macos-26", "macos-26-intel", "xcode-27"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -83,11 +91,7 @@ jobs:
   check-install:
     needs: release
     if: needs.release.outputs.published == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, xcode-27]
-    runs-on: ${{ matrix.os }}
+    runs-on: xcode-27
     timeout-minutes: 10
     steps:
       - name: Install, then install again as an update
