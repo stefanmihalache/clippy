@@ -1,12 +1,19 @@
 import AppKit
 import ClippyCore
 import ServiceManagement
+import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let client = PasteboardClient()
     private let store = HistoryStore(directory: AppDelegate.dataDirectory)
-    private lazy var monitor = ClipboardMonitor(client: client, store: store)
+    private let ignoredApps = IgnoredApps()
+    private lazy var monitor = ClipboardMonitor(
+        client: client,
+        store: store,
+        ignoredApps: ignoredApps,
+        activeApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    )
     private lazy var browser = HistoryBrowser(store: store)
     private lazy var panel = HistoryPanel(
         browser: browser,
@@ -34,6 +41,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             button.sendAction(on: [.leftMouseDown, .rightMouseDown])
         }
         monitor.start()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(activeAppChanged),
+            name: NSWorkspace.didActivateApplicationNotification,
+            object: nil
+        )
+    }
+
+    @objc private func activeAppChanged(_ notification: Notification) {
+        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        monitor.activeAppDidChange(to: app?.bundleIdentifier)
     }
 
     /// Opening the app again while it runs shows the history.
@@ -68,15 +86,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func showOptions() {
         let menu = NSMenu()
         menu.addItem(withTitle: "Pause Recording", action: #selector(togglePaused), keyEquivalent: "")
+        let ignored = menu.addItem(withTitle: "Ignored Apps", action: nil, keyEquivalent: "")
+        ignored.submenu = makeIgnoredAppsMenu()
         menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Clear History…", action: #selector(clearHistory), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Clippy", action: #selector(NSApplication.terminate), keyEquivalent: "q")
-        for item in menu.items where item.action != #selector(NSApplication.terminate) {
+        for item in menu.items where item.action != nil && item.action != #selector(NSApplication.terminate) {
             item.target = self
         }
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    /// The app in front, then the ignored apps that are installed, then a way to pick any other.
+    private func makeIgnoredAppsMenu() -> NSMenu {
+        let menu = NSMenu()
+        if let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier,
+           id != Bundle.main.bundleIdentifier, !ignoredApps.contains(id) {
+            menu.addItem(appMenuItem("Ignore \(app.localizedName ?? id)", id: id, icon: app.icon))
+            menu.addItem(.separator())
+        }
+        let installed = ignoredApps.bundleIDs.compactMap { id in
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { (id: id, url: $0) }
+        }
+        for app in installed {
+            let name = FileManager.default.displayName(atPath: app.url.path)
+            let item = appMenuItem(name, id: app.id, icon: NSWorkspace.shared.icon(forFile: app.url.path))
+            item.state = .on
+            menu.addItem(item)
+        }
+        if !installed.isEmpty { menu.addItem(.separator()) }
+        menu.addItem(withTitle: "Choose App…", action: #selector(chooseIgnoredApp), keyEquivalent: "").target = self
+        return menu
+    }
+
+    private func appMenuItem(_ title: String, id: String, icon: NSImage?) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(toggleIgnoredApp), keyEquivalent: "")
+        item.target = self
+        item.representedObject = id
+        let icon = icon?.copy() as? NSImage
+        icon?.size = NSSize(width: 16, height: 16)
+        item.image = icon
+        return item
+    }
+
+    @objc private func toggleIgnoredApp(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        monitor.check()
+        if ignoredApps.contains(id) { ignoredApps.remove(id) } else { ignoredApps.add(id) }
+    }
+
+    @objc private func chooseIgnoredApp() {
+        panel.close()
+        let picker = NSOpenPanel()
+        picker.message = "Choose apps whose copies Clippy shouldn't record."
+        picker.prompt = "Ignore"
+        picker.allowedContentTypes = [.application]
+        picker.allowsMultipleSelection = true
+        picker.directoryURL = URL(fileURLWithPath: "/Applications")
+        NSApp.activate()
+        guard picker.runModal() == .OK else { return }
+        for url in picker.urls {
+            if let id = Bundle(url: url)?.bundleIdentifier { ignoredApps.add(id) }
+        }
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

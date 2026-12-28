@@ -14,10 +14,8 @@ struct HistoryView: View {
         let items = browser.visibleItems
         VStack(spacing: 0) {
             searchField
-            Divider()
             if ClipboardAccess.isDenied { accessWarning }
             if items.isEmpty { emptyState } else { list(items) }
-            Divider()
             footer(count: items.count)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
@@ -34,8 +32,9 @@ struct HistoryView: View {
                 .textFieldStyle(.plain)
                 .focused($isSearchFocused)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 42)
+        .font(.title3)
+        .padding(.horizontal, 16)
+        .frame(height: 48)
     }
 
     private func list(_ items: [HistoryItem]) -> some View {
@@ -55,7 +54,7 @@ struct HistoryView: View {
                         .onHover { if $0 { selectUnderMouse(item) } }
                     }
                 }
-                .padding(6)
+                .padding(.horizontal, 8)
             }
             .onChange(of: browser.selectedID) { _, id in
                 if let id { proxy.scrollTo(id) }
@@ -107,8 +106,8 @@ struct HistoryView: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
-        .frame(height: 30)
+        .padding(.horizontal, 16)
+        .frame(height: 36)
     }
 }
 
@@ -148,13 +147,13 @@ private struct HistoryRow: View {
             if let shortcut {
                 Text(shortcut)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(isSelected ? .secondary : .tertiary)
             }
         }
         .padding(.horizontal, 8)
         .frame(height: item.kind == .image ? 48 : 28)
-        .foregroundStyle(isSelected ? .white : .primary)
-        .background(isSelected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 6))
+        // A light tint instead of a solid color, so the glass shows through.
+        .background(.primary.opacity(isSelected ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder private var icon: some View {

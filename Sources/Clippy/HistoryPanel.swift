@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 final class HistoryPanel: NSPanel {
     private static let size = NSSize(width: 360, height: 460)
+    private static let cornerRadius: CGFloat = 20
 
     private let browser: HistoryBrowser
     private let onCopy: (HistoryItem) -> Void
@@ -35,16 +36,29 @@ final class HistoryPanel: NSPanel {
         isOpaque = false
         hasShadow = true
 
-        let background = NSVisualEffectView()
-        background.material = .menu
-        background.state = .active
-        background.maskImage = .roundedMask(radius: 12)
-        contentView = background
-
         let host = NSHostingView(rootView: HistoryView(browser: browser, onCopy: onCopy, onShowMenu: onShowMenu))
-        host.frame = background.bounds
-        host.autoresizingMask = [.width, .height]
-        background.addSubview(host)
+        contentView = Self.glass(around: host)
+    }
+
+    /// Liquid Glass where macOS has it, the classic translucent material before that.
+    private static func glass(around content: NSView) -> NSView {
+        #if compiler(>=6.2) // NSGlassEffectView needs the macOS 26 SDK.
+        if #available(macOS 26, *) {
+            let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+            glass.cornerRadius = cornerRadius
+            glass.contentView = content
+            return glass
+        }
+        #endif
+        let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+        blur.material = .popover
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.maskImage = .roundedMask(radius: cornerRadius)
+        content.frame = blur.bounds
+        content.autoresizingMask = [.width, .height]
+        blur.addSubview(content)
+        return blur
     }
 
     override var canBecomeKey: Bool { true }

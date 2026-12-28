@@ -9,12 +9,17 @@ public final class ClipboardMonitor {
 
     private let client: PasteboardClient
     private let store: HistoryStore
+    private let ignoredApps: IgnoredApps
+    private var activeApp: String?
     private var lastChangeCount: Int
     private var timer: Timer?
 
-    public init(client: PasteboardClient, store: HistoryStore) {
+    /// `activeApp` is the bundle identifier of the app in front.
+    public init(client: PasteboardClient, store: HistoryStore, ignoredApps: IgnoredApps, activeApp: String?) {
         self.client = client
         self.store = store
+        self.ignoredApps = ignoredApps
+        self.activeApp = activeApp
         lastChangeCount = client.changeCount
     }
 
@@ -27,10 +32,19 @@ public final class ClipboardMonitor {
         self.timer = timer
     }
 
+    /// Call when another app comes to the front. macOS doesn't say who made a copy, so it is
+    /// credited to the app in front. Checking before the switch means that copying a password
+    /// and quickly changing apps doesn't credit it to the wrong one.
+    public func activeAppDidChange(to bundleID: String?) {
+        check()
+        activeApp = bundleID
+    }
+
     public func check() {
         let changeCount = client.changeCount
         guard changeCount != lastChangeCount else { return }
         lastChangeCount = changeCount
+        if let activeApp, ignoredApps.contains(activeApp) { return }
         guard !isPaused, let clip = client.read() else { return }
         store.add(clip)
     }

@@ -30,7 +30,7 @@ Copy things as usual. Click the paperclip to see them, then click one to put it 
 | <kbd>⌘⌫</kbd> | Delete the item |
 | <kbd>esc</kbd> | Clear the search, then close |
 
-Right-click the paperclip, or click the gear, to pause recording, clear the history or quit.
+Right-click the paperclip, or click the gear, to pause recording, choose apps to ignore, clear the history or quit.
 
 Clippy keeps text (with its formatting), images and files. It remembers the last 200 items plus everything you pin, and skips anything over 50 MB. Search looks at the first 5,000 characters of each item.
 
@@ -38,7 +38,9 @@ Clippy keeps text (with its formatting), images and files. It remembers the last
 
 - Your history never leaves your Mac. Clippy makes no network requests.
 - It is stored unencrypted in `~/Library/Application Support/Clippy`, readable only by your user account.
-- Copies that password managers mark as private are not recorded. An app that doesn't mark them will have its passwords recorded, so pause Clippy or delete the item.
+- Copies made in Passwords, Keychain Access and other common password managers are not recorded. Change the list under **Ignored Apps** in the options menu.
+- Copies that any app marks as private are not recorded either.
+- macOS doesn't say which app made a copy, so Clippy goes by the app in front. A password copied from a menu bar pop-up or a browser extension counts as coming from the app behind it, and is only skipped if it is marked as private.
 - If macOS asks whether Clippy may read the clipboard, choose to always allow it. Clippy can't record anything otherwise.
 
 ## Develop

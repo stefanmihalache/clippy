@@ -34,6 +34,10 @@ panel_count() { ui 'count windows'; }
 copy() { printf '%s' "$1" | pbcopy; sleep 1; }
 expect_clipboard() { sleep 1; [ "$(pbpaste)" = "$1" ] || fail "expected '$1' on the clipboard, got '$(pbpaste)'"; }
 
+# Something colorful behind the panel, to judge the glass by.
+wallpaper=$(find '/System/Library/Desktop Pictures' -maxdepth 1 -name '*.heic' | head -1)
+osascript -e "tell application \"System Events\" to set picture of every desktop to \"$wallpaper\"" || true
+
 open --env CLIPPY_DATA_DIR="$data" build/Clippy.app
 sleep 3
 copy 'Meet at the coffee place at 10:30'
@@ -84,7 +88,23 @@ mouse_click $((panel_x + 100)) $((panel_y + 92)) # The second row, below the pin
 expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 [ "$(panel_count)" = 0 ] || fail 'clicking an item did not close the history'
 
+click_icon
+mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
+key 'keystroke "Ignored"'; key 'key code 124'; sleep 1 # Right arrow opens the submenu
+screencapture -x "$shots/ignored-apps.png"
+key 'key code 36' # The first entry ignores the app in front, which is Finder here.
+sleep 1
+key 'key code 53'
+copy 'copied while Finder is ignored'
+osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 2
+click_icon
+screencapture -x "$shots/dark.png"
+key 'key code 53'
+defaults read io.github.stefanmihalache.clippy ignoredApps | grep -q com.apple.finder || fail 'Finder was not added to the ignored apps'
+! grep -q 'Finder is ignored' "$data/index.json" || fail 'a copy from an ignored app was recorded'
+
 pkill -x Clippy; sleep 1
+defaults delete io.github.stefanmihalache.clippy ignoredApps
 open --env CLIPPY_DATA_DIR="$data" build/Clippy.app; sleep 3
 click_icon
 key 'keystroke "1" using command down' # Pinned items come first, also after a relaunch.

@@ -68,20 +68,56 @@ final class PasteboardTests: XCTestCase {
         XCTAssertNil(client.read())
     }
 
-    func testMonitorRecordsNewCopiesAndSkipsThoseMadeWhilePaused() {
+    private func withMonitor(activeApp: String? = nil, _ body: (ClipboardMonitor, HistoryStore, IgnoredApps) -> Void) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = HistoryStore(directory: directory)
-        let monitor = ClipboardMonitor(client: client, store: store)
+        let suite = UUID().uuidString
+        let userDefaults = UserDefaults(suiteName: suite)!
+        defer { userDefaults.removePersistentDomain(forName: suite) }
+        let ignoredApps = IgnoredApps(userDefaults: userDefaults)
+        body(ClipboardMonitor(client: client, store: store, ignoredApps: ignoredApps, activeApp: activeApp), store, ignoredApps)
+    }
 
-        put([.string: Data("one".utf8)])
-        monitor.check()
-        monitor.check()
-        monitor.isPaused = true
-        put([.string: Data("secret".utf8)])
-        monitor.check()
-        monitor.isPaused = false
-        monitor.check()
-        XCTAssertEqual(store.items.map(\.text), ["one"])
+    func testIgnoredAppsAreSkippedEvenWhenSwitchingAppsQuickly() {
+        withMonitor(activeApp: "com.apple.Passwords") { monitor, store, _ in
+            put([.string: Data("hunter2".utf8)])
+            monitor.activeAppDidChange(to: "com.apple.Safari")
+            monitor.check()
+            XCTAssertTrue(store.items.isEmpty)
+
+            put([.string: Data("from Safari".utf8)])
+            monitor.activeAppDidChange(to: "com.apple.Passwords")
+            XCTAssertEqual(store.items.map(\.text), ["from Safari"])
+        }
+    }
+
+    func testIgnoredAppsCanBeAddedAndRemoved() {
+        withMonitor(activeApp: "com.example.Notes") { monitor, store, ignoredApps in
+            ignoredApps.add("com.example.notes")
+            put([.string: Data("one".utf8)])
+            monitor.check()
+            XCTAssertTrue(store.items.isEmpty)
+
+            ignoredApps.remove("com.example.Notes")
+            put([.string: Data("two".utf8)])
+            monitor.check()
+            XCTAssertEqual(store.items.map(\.text), ["two"])
+            XCTAssertEqual(ignoredApps.bundleIDs, IgnoredApps.defaults)
+        }
+    }
+
+    func testMonitorRecordsNewCopiesAndSkipsThoseMadeWhilePaused() {
+        withMonitor { monitor, store, _ in
+            put([.string: Data("one".utf8)])
+            monitor.check()
+            monitor.check()
+            monitor.isPaused = true
+            put([.string: Data("secret".utf8)])
+            monitor.check()
+            monitor.isPaused = false
+            monitor.check()
+            XCTAssertEqual(store.items.map(\.text), ["one"])
+        }
     }
 }
