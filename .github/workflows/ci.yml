@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        # xcode-27 is GitHub's name for its macOS 27 machine.
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unit tests
+        run: swift test
+      - name: Build app
+        run: ./scripts/build-app.sh
+      - name: Smoke test
+        run: ./scripts/smoke-test.sh
+      - name: Zip app
+        run: ditto -c -k --keepParent build/Clippy.app build/Clippy.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Clippy-${{ matrix.os }}
+          path: build/Clippy.zip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: build/screenshots
+          if-no-files-found: ignore
