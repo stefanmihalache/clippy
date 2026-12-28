@@ -169,11 +169,11 @@ final class HistoryPanel: NSPanel {
 
 private extension NSColor {
     /// White text on dark glass needs a stronger tint when the desktop behind it is bright.
-    /// macOS 27 draws the same tint much heavier than macOS 26.
+    /// On macOS 27 the glass darkens what's behind it by itself.
     static let panelTint = NSColor(name: nil) { appearance in
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         if #available(macOS 27, *) {
-            return isDark ? .black.withAlphaComponent(0.3) : .white.withAlphaComponent(0.4)
+            return isDark ? .clear : .white.withAlphaComponent(0.65)
         }
         return isDark ? .black.withAlphaComponent(0.55) : .white.withAlphaComponent(0.5)
     }
