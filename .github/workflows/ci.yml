@@ -9,31 +9,91 @@ permissions:
   contents: read
 
 jobs:
-  macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        # xcode-27 is GitHub's name for its macOS 27 machine.
-        os: [macos-26, xcode-27]
-    runs-on: ${{ matrix.os }}
+  build:
+    runs-on: xcode-27 # GitHub's name for its macOS 27 machine.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Unit tests
         run: swift test
       - name: Build app
-        run: ./scripts/build-app.sh
-      - name: Smoke test
-        run: ./scripts/smoke-test.sh
+        run: ./scripts/build-app.sh --universal
       - name: Zip app
-        run: ditto -c -k --keepParent build/Clippy.app build/Clippy.zip
+        run: |
+          lipo -archs build/Clippy.app/Contents/MacOS/Clippy
+          ditto -c -k --keepParent build/Clippy.app build/Clippy.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: Clippy-${{ matrix.os }}
+          name: Clippy
           path: build/Clippy.zip
+
+  # Every machine tests the same file that gets released.
+  smoke-test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Clippy
+          path: build
+      - run: ditto -x -k build/Clippy.zip build
+      - run: ./scripts/smoke-test.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots-${{ matrix.os }}
           path: build/screenshots
           if-no-files-found: ignore
+
+  # Publishes when main has a version that isn't released yet.
+  release:
+    if: github.event_name == 'push'
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    concurrency: release
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Clippy
+          path: build
+      - id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["CFBundleShortVersionString"])')
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released"
+            exit 0
+          fi
+          gh release create "v$version" build/Clippy.zip --target "$GITHUB_SHA" --title "Clippy $version" --generate-notes
+          echo 'published=true' >> "$GITHUB_OUTPUT"
+
+  # Runs the line from the README, like a new user would.
+  check-install:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Install, then install again as an update
+        run: |
+          for attempt in 1 2; do
+            curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/install.sh" | bash
+            sleep 3
+            pgrep -fl '^/Applications/Clippy.app/Contents/MacOS/Clippy'
+          done

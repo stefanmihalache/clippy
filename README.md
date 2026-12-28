@@ -6,15 +6,17 @@ Inspired by [Maccy](https://github.com/p0deje/Maccy), written from scratch in Sw
 
 ## Install
 
-Clippy needs macOS 14 or later, and Xcode or the Command Line Tools (`xcode-select --install`).
+Paste this into Terminal. It needs macOS 14 or later.
 
 ```sh
-git clone https://github.com/stefanmihalache/clippy.git
-cd clippy
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/stefanmihalache/clippy/main/scripts/install.sh | bash
 ```
 
-This builds Clippy, copies it to `/Applications` and starts it. The first time you open the history, it offers to start at login. You can change that later under **Start at Login** in the options menu (right-click the clipboard icon).
+This downloads the [latest release](https://github.com/stefanmihalache/clippy/releases/latest), puts it in `/Applications` and starts it. Run it again to update; your history stays.
+
+Clippy isn't notarized by Apple. If you download the zip with a browser instead, macOS blocks the first launch until you allow it under **System Settings > Privacy & Security**.
+
+The first time you open the history, Clippy offers to start at login. You can change that later under **Start at Login** in the options menu (right-click the clipboard icon).
 
 ## Use
 
@@ -56,3 +58,5 @@ swift test               # unit tests
 ```
 
 CI also runs `scripts/smoke-test.sh`, which clicks through the real app and takes screenshots.
+
+To publish a release, raise `CFBundleShortVersionString` in `Resources/Info.plist`. Once that is on `main` and the tests pass, CI publishes it.

@@ -12,7 +12,7 @@ final class HistoryPanel: NSPanel {
     private let browser: HistoryBrowser
     private let onCopy: (HistoryItem) -> Void
     private var outsideClickMonitor: Any?
-    private var closedAt: TimeInterval = 0
+    private var iconFrame = NSRect.zero
 
     init(
         browser: HistoryBrowser,
@@ -44,6 +44,13 @@ final class HistoryPanel: NSPanel {
             onStartAtLogin: onStartAtLogin
         ))
         contentView = Self.glass(around: host)
+
+        // Together with clicks outside, this covers every way of moving on to something else.
+        // Closing whenever the panel loses the keyboard would be simpler, but a notification
+        // can take the keyboard for a moment too.
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(movedOn), name: name, object: nil)
+        }
     }
 
     /// Liquid Glass where macOS has it, the classic translucent material before that.
@@ -74,12 +81,9 @@ final class HistoryPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     func toggle(below button: NSStatusBarButton) {
-        // Clicking the icon while the panel is open can take focus away first, which closes it.
-        // Without this check the same click would open it again.
-        let justClosed = ProcessInfo.processInfo.systemUptime - closedAt < 0.2
         if isVisible {
             close()
-        } else if !justClosed {
+        } else {
             show(below: button)
         }
     }
@@ -87,6 +91,7 @@ final class HistoryPanel: NSPanel {
     func show(below button: NSStatusBarButton) {
         guard let buttonWindow = button.window else { return }
         let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        iconFrame = anchor.insetBy(dx: -2, dy: -2)
         var origin = NSPoint(x: anchor.midX - Self.size.width / 2, y: anchor.minY - Self.size.height - 4)
         if let screen = (buttonWindow.screen ?? NSScreen.main)?.visibleFrame {
             origin.x = min(max(origin.x, screen.minX + 8), screen.maxX - Self.size.width - 8)
@@ -100,22 +105,25 @@ final class HistoryPanel: NSPanel {
         if outsideClickMonitor == nil {
             outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.close() }
+            ) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    // The icon has its own action. Closing here too would make it open the panel again.
+                    // For events outside this app, locationInWindow is a position on the screen.
+                    if !self.iconFrame.contains(event.locationInWindow) { self.close() }
+                }
             }
         }
+    }
+
+    @objc private func movedOn() {
+        if isVisible { close() }
     }
 
     override func close() {
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         outsideClickMonitor = nil
-        if isVisible { closedAt = ProcessInfo.processInfo.systemUptime }
         super.close()
-    }
-
-    override func resignKey() {
-        super.resignKey()
-        close()
     }
 
     override func sendEvent(_ event: NSEvent) {
