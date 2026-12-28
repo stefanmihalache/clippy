@@ -19,7 +19,7 @@ wait_for() {
   fail "timed out waiting for: $*"
 }
 fail() {
-  echo "FAIL: $1" >&2
+  echo "FAIL: $1 (lines ${BASH_LINENO[*]})" >&2
   screencapture -x "$shots/failure.png" || true
   # Shows what Clippy is busy with, in case it hangs.
   sample Clippy 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/^$/p' | head -80 >&2 || true

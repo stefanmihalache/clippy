@@ -74,14 +74,19 @@ final class HistoryPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     func toggle(below button: NSStatusBarButton) {
-        // Clicking the icon while the panel is open can take focus away first, which closes it.
-        // Without this check the same click would open it again.
-        let justClosed = ProcessInfo.processInfo.systemUptime - closedAt < 0.2
         if isVisible {
             close()
-        } else if !justClosed {
+        } else if !currentClickClosedPanel {
             show(below: button)
         }
+    }
+
+    /// Clicking the icon while the panel is open can take focus away first, which closes it.
+    /// The click then arrives here late and must not open the panel again. Comparing when it
+    /// was made, not when it arrived, keeps this right on a busy Mac.
+    private var currentClickClosedPanel: Bool {
+        guard let event = NSApp.currentEvent, event.type == .leftMouseDown else { return false }
+        return (0..<3).contains(closedAt - event.timestamp)
     }
 
     func show(below button: NSStatusBarButton) {
