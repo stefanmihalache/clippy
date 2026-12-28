@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let menu = NSMenu()
         if let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier,
            id != Bundle.main.bundleIdentifier, !ignoredApps.contains(id) {
-            menu.addItem(appMenuItem("Ignore \(app.localizedName ?? id)", id: id, icon: app.icon))
+            menu.addItem(appMenuItem("Ignore \(app.localizedName ?? id)", id: id))
             menu.addItem(.separator())
         }
         let installed = ignoredApps.bundleIDs.compactMap { id in
@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         for app in installed {
             let name = FileManager.default.displayName(atPath: app.url.path)
-            let item = appMenuItem(name, id: app.id, icon: NSWorkspace.shared.icon(forFile: app.url.path))
+            let item = appMenuItem(name, id: app.id)
             item.state = .on
             menu.addItem(item)
         }
@@ -129,13 +129,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return menu
     }
 
-    private func appMenuItem(_ title: String, id: String, icon: NSImage?) -> NSMenuItem {
+    /// No app icons: the first time, macOS can take many seconds to draw one, and the menu would wait.
+    private func appMenuItem(_ title: String, id: String) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: #selector(toggleIgnoredApp), keyEquivalent: "")
         item.target = self
         item.representedObject = id
-        let icon = icon?.copy() as? NSImage
-        icon?.size = NSSize(width: 16, height: 16)
-        item.image = icon
         return item
     }
 
