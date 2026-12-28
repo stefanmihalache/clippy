@@ -9,6 +9,8 @@ shots=build/screenshots
 data=$(mktemp -d)
 mkdir -p "$shots"
 trap 'pkill -x Clippy || true; rm -rf "$data"' EXIT
+set -E
+trap 'fail "a command failed"' ERR
 
 # Slow machines need longer than a fixed sleep: retries a command for up to 20 seconds.
 wait_for() {
@@ -19,6 +21,7 @@ wait_for() {
   fail "timed out waiting for: $*"
 }
 fail() {
+  trap - ERR
   echo "FAIL: $1 (lines ${BASH_LINENO[*]})" >&2
   screencapture -x "$shots/failure.png" || true
   /usr/bin/log show --last 60s --style compact --predicate 'subsystem == "io.github.stefanmihalache.clippy"' >&2 || true
