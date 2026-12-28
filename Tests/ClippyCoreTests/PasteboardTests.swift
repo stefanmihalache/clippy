@@ -96,6 +96,8 @@ final class PasteboardTests: XCTestCase {
         withMonitor { monitor, store, _ in
             pasteboard.clearContents()
             monitor.check()
+            pasteboard.declareTypes([.string], owner: nil)
+            monitor.check()
             pasteboard.setString("late", forType: .string)
             monitor.check()
             XCTAssertEqual(store.items.map(\.text), ["late"])

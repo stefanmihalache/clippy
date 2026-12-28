@@ -24,7 +24,13 @@ public struct PasteboardClient {
     }
 
     public var changeCount: Int { pasteboard.changeCount }
-    public var isEmpty: Bool { pasteboard.types?.isEmpty ?? true }
+
+    /// Whether reading again is free of side effects. If macOS asks the person about every
+    /// read, one copy must not lead to several alerts.
+    var canReadAgain: Bool {
+        guard #available(macOS 15.4, *) else { return true }
+        return ![.ask, .alwaysDeny].contains(pasteboard.accessBehavior)
+    }
 
     /// The current contents, or nil if they are empty, private, unsupported or too large.
     public func read() -> Clip? {

@@ -11,7 +11,10 @@ public final class ClipboardMonitor {
     private let store: HistoryStore
     private let ignoredApps: IgnoredApps
     private var activeApp: String?
-    private var lastChangeCount: Int
+    private var lastChangeCount: Int {
+        didSet { failedReads = 0 }
+    }
+    private var failedReads = 0
     private var timer: Timer?
 
     /// `activeApp` is the bundle identifier of the app in front.
@@ -43,12 +46,16 @@ public final class ClipboardMonitor {
     public func check() {
         let changeCount = client.changeCount
         guard changeCount != lastChangeCount else { return }
-        let isIgnored = isPaused || activeApp.map(ignoredApps.contains) ?? false
-        // Apps first clear the clipboard and then fill it, and only clearing moves the counter.
-        // Caught in between, leave the change for the next check instead of missing the copy.
-        if !isIgnored && client.isEmpty { return }
-        lastChangeCount = changeCount
-        guard !isIgnored, let clip = client.read() else { return }
-        store.add(clip)
+        if isPaused || activeApp.map(ignoredApps.contains) ?? false {
+            lastChangeCount = changeCount
+        } else if let clip = client.read() {
+            lastChangeCount = changeCount
+            store.add(clip)
+        } else {
+            // Apps first clear the clipboard and then fill it, and only clearing moves the counter.
+            // Caught in between, there is nothing to read yet, so try a few more times.
+            failedReads += 1
+            if failedReads >= 4 || !client.canReadAgain { lastChangeCount = changeCount }
+        }
     }
 }
