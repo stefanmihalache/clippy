@@ -53,8 +53,9 @@ finder_is_ignored() { defaults read io.github.stefanmihalache.clippy ignoredApps
 position() { ui "get position of $1" | tr -d ' '; }
 panel_count_is() { [ "$(ui 'count windows')" = "$1" ]; }
 expect_open() { wait_for panel_count_is 1; }
+open_history() { click_icon; expect_open; }
 expect_closed() { wait_for panel_count_is 0; }
-item_count() { grep -o '"fingerprint"' "$data/index.json" 2>/dev/null | wc -l; }
+item_count() { grep -o '"fingerprint"' "$data/index.json" 2>/dev/null | wc -l || true; }
 has_more_items_than() { [ "$(item_count)" -gt "$1" ]; }
 # Runs a command that copies something new, and waits until Clippy recorded it.
 recorded() { local before; before=$(item_count); "$@"; wait_for has_more_items_than "$before"; }
@@ -74,31 +75,30 @@ recorded screencapture -x -c -R 0,0,600,400
 recorded osascript -e "set the clipboard to POSIX file \"$PWD/README.md\""
 recorded copy 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 
-click_icon
+open_history
 screencapture -x "$shots/first-open.png"
 IFS=, read -r panel_x panel_y < <(position 'window 1')
 mouse_click $((panel_x + 300)) $((panel_y + 58)) # Start at Login
 sudo sfltool dumpbtm | grep -A8 -i 'Name: *Clippy' | tee /dev/stderr | grep -q 'Disposition: \[enabled' || fail 'Clippy was not registered to start at login'
 key 'key code 53'; sleep 1
 
-click_icon
-expect_open
+open_history
 screencapture -x "$shots/open.png"
 click_icon
 expect_closed
 
-click_icon
+open_history
 key 'keystroke "coffee"'; sleep 1
 screencapture -x "$shots/search.png"
 key 'key code 36' # Return
 expect_clipboard 'Meet at the coffee place at 10:30'
 expect_closed
 
-click_icon # The coffee item is now first, the fox second.
+open_history # The coffee item is now first, the fox second.
 key 'keystroke "2" using command down'
 expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 
-click_icon
+open_history
 key 'key code 125' # Down, to the coffee item
 key 'keystroke "p" using command down'; sleep 1
 screencapture -x "$shots/pinned.png"
@@ -113,16 +113,18 @@ expect_open
 mouse_click "${icon[@]}"
 expect_closed
 mouse_click "${icon[@]}"
+expect_open
 mouse_click 100 400
 expect_closed
-recorded copy x; click_icon; key 'key code 51 using command down'; key 'key code 53'; sleep 1 # Copy, then delete
+recorded copy x; open_history; key 'key code 51 using command down'; key 'key code 53'; sleep 1 # Copy, then delete
 mouse_click "${icon[@]}"
+expect_open
 IFS=, read -r panel_x panel_y < <(position 'window 1')
 mouse_click $((panel_x + 100)) $((panel_y + 92)) # The second row, below the pinned item.
 expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 expect_closed
 
-click_icon
+open_history
 mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
 screencapture -x "$shots/options.png"
 # One letter selects Ignored Apps. More letters can arrive too slowly to count as one word.
@@ -133,7 +135,7 @@ wait_for finder_is_ignored
 key 'key code 53'
 copy 'copied while Finder is ignored'; sleep 3
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 2
-click_icon
+open_history
 screencapture -x "$shots/dark.png"
 key 'key code 53'
 ! grep -q 'Finder is ignored' "$data/index.json" || fail 'a copy from an ignored app was recorded'
@@ -141,7 +143,7 @@ key 'key code 53'
 pkill -x Clippy; sleep 1
 defaults delete io.github.stefanmihalache.clippy
 launch
-click_icon
+open_history
 key 'keystroke "1" using command down' # Pinned items come first, also after a relaunch.
 expect_clipboard 'Meet at the coffee place at 10:30'
 
