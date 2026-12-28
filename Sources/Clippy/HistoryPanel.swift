@@ -12,7 +12,8 @@ final class HistoryPanel: NSPanel {
     private let browser: HistoryBrowser
     private let onCopy: (HistoryItem) -> Void
     private var outsideClickMonitor: Any?
-    private var closedAt: TimeInterval = 0
+    private var iconFrame = NSRect.zero
+    private var pendingClose: DispatchWorkItem?
 
     init(
         browser: HistoryBrowser,
@@ -76,22 +77,15 @@ final class HistoryPanel: NSPanel {
     func toggle(below button: NSStatusBarButton) {
         if isVisible {
             close()
-        } else if !currentClickClosedPanel {
+        } else {
             show(below: button)
         }
-    }
-
-    /// Clicking the icon while the panel is open can take focus away first, which closes it.
-    /// The click then arrives here late and must not open the panel again. Comparing when it
-    /// was made, not when it arrived, keeps this right on a busy Mac.
-    private var currentClickClosedPanel: Bool {
-        guard let event = NSApp.currentEvent, event.type == .leftMouseDown else { return false }
-        return (0..<3).contains(closedAt - event.timestamp)
     }
 
     func show(below button: NSStatusBarButton) {
         guard let buttonWindow = button.window else { return }
         let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        iconFrame = anchor.insetBy(dx: -2, dy: -2)
         var origin = NSPoint(x: anchor.midX - Self.size.width / 2, y: anchor.minY - Self.size.height - 4)
         if let screen = (buttonWindow.screen ?? NSScreen.main)?.visibleFrame {
             origin.x = min(max(origin.x, screen.minX + 8), screen.maxX - Self.size.width - 8)
@@ -105,8 +99,13 @@ final class HistoryPanel: NSPanel {
         if outsideClickMonitor == nil {
             outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.close() }
+            ) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    // The icon has its own action. Closing here too would make it open the panel again.
+                    // For events outside this app, locationInWindow is a position on the screen.
+                    if !self.iconFrame.contains(event.locationInWindow) { self.close() }
+                }
             }
         }
     }
@@ -114,13 +113,23 @@ final class HistoryPanel: NSPanel {
     override func close() {
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         outsideClickMonitor = nil
-        if isVisible { closedAt = ProcessInfo.processInfo.systemUptime }
+        pendingClose?.cancel()
+        pendingClose = nil
         super.close()
     }
 
     override func resignKey() {
         super.resignKey()
-        close()
+        guard isVisible else { return }
+        guard iconFrame.contains(NSEvent.mouseLocation) else { return close() }
+        // Probably a click on the icon, whose action closes the panel in a moment. If not, the
+        // mouse was only resting there, for example while switching apps with the keyboard.
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.close() }
+        }
+        pendingClose?.cancel()
+        pendingClose = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
     }
 
     override func sendEvent(_ event: NSEvent) {
