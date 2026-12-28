@@ -108,7 +108,7 @@ click_icon
 mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
 screencapture -x "$shots/options.png"
 # One letter selects Ignored Apps. More letters can arrive too slowly to count as one word.
-key 'keystroke "i"'; sleep 1; key 'key code 124'; sleep 2 # Right arrow opens the submenu
+key 'keystroke "i"'; sleep 1; screencapture -x "$shots/options-typed.png"; key 'key code 124'; sleep 2 # Right arrow opens the submenu
 screencapture -x "$shots/ignored-apps.png"
 key 'key code 36' # The first entry ignores the app in front, which is Finder here.
 wait_for finder_is_ignored
