@@ -27,7 +27,9 @@ screencapture -x -c -R 0,0,600,400; sleep 2
 osascript -e "set the clipboard to POSIX file \"$PWD/README.md\""; sleep 1
 copy 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 
+ui 'get entire contents' || true
 click_icon
+ui 'get {role, subrole, title} of every UI element' || true
 [ "$(panel_count)" = 1 ] || fail 'clicking the icon did not open the history'
 screencapture -x "$shots/open.png"
 click_icon
