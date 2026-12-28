@@ -17,7 +17,8 @@ final class HistoryPanel: NSPanel {
     init(
         browser: HistoryBrowser,
         onCopy: @escaping (HistoryItem) -> Void,
-        onShowMenu: @escaping () -> Void
+        onShowMenu: @escaping () -> Void,
+        onStartAtLogin: @escaping () -> Void
     ) {
         self.browser = browser
         self.onCopy = onCopy
@@ -36,7 +37,12 @@ final class HistoryPanel: NSPanel {
         isOpaque = false
         hasShadow = true
 
-        let host = NSHostingView(rootView: HistoryView(browser: browser, onCopy: onCopy, onShowMenu: onShowMenu))
+        let host = NSHostingView(rootView: HistoryView(
+            browser: browser,
+            onCopy: onCopy,
+            onShowMenu: onShowMenu,
+            onStartAtLogin: onStartAtLogin
+        ))
         contentView = Self.glass(around: host)
     }
 

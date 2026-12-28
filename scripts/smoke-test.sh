@@ -48,6 +48,13 @@ osascript -e "set the clipboard to POSIX file \"$PWD/README.md\""; sleep 1
 copy 'The quick brown fox jumps over the lazy dog, then keeps going long enough to be cut off'
 
 click_icon
+screencapture -x "$shots/first-open.png"
+IFS=, read -r panel_x panel_y < <(position 'window 1')
+mouse_click $((panel_x + 300)) $((panel_y + 58)) # Start at Login
+sudo sfltool dumpbtm | grep -A8 -i 'Name: *Clippy' | tee /dev/stderr | grep -q 'Disposition: \[enabled' || fail 'Clippy was not registered to start at login'
+key 'key code 53'; sleep 1
+
+click_icon
 [ "$(panel_count)" = 1 ] || fail 'clicking the icon did not open the history'
 screencapture -x "$shots/open.png"
 click_icon
@@ -90,6 +97,7 @@ expect_clipboard 'The quick brown fox jumps over the lazy dog, then keeps going 
 
 click_icon
 mouse_click $((panel_x + 338)) $((panel_y + 442)) # The gear
+screencapture -x "$shots/options.png"
 key 'keystroke "Ignored"'; key 'key code 124'; sleep 1 # Right arrow opens the submenu
 screencapture -x "$shots/ignored-apps.png"
 key 'key code 36' # The first entry ignores the app in front, which is Finder here.
@@ -104,7 +112,7 @@ defaults read io.github.stefanmihalache.clippy ignoredApps | grep -q com.apple.f
 ! grep -q 'Finder is ignored' "$data/index.json" || fail 'a copy from an ignored app was recorded'
 
 pkill -x Clippy; sleep 1
-defaults delete io.github.stefanmihalache.clippy ignoredApps
+defaults delete io.github.stefanmihalache.clippy
 open --env CLIPPY_DATA_DIR="$data" build/Clippy.app; sleep 3
 click_icon
 key 'keystroke "1" using command down' # Pinned items come first, also after a relaunch.

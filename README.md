@@ -14,7 +14,7 @@ cd clippy
 ./scripts/install.sh
 ```
 
-This builds Clippy, copies it to `/Applications` and starts it. To start it with your Mac, right-click the paperclip and choose **Launch at Login**.
+This builds Clippy, copies it to `/Applications` and starts it. The first time you open the history, it offers to start at login. You can change that later under **Start at Login** in the options menu (right-click the paperclip).
 
 ## Use
 

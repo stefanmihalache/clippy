@@ -6,8 +6,11 @@ struct HistoryView: View {
     @ObservedObject var browser: HistoryBrowser
     let onCopy: (HistoryItem) -> Void
     let onShowMenu: () -> Void
+    let onStartAtLogin: () -> Void
 
     @FocusState private var isSearchFocused: Bool
+    /// Asked once, in the panel. After that the setting lives in the options menu.
+    @AppStorage("answeredStartAtLogin") private var answeredStartAtLogin = false
     @State private var lastMouseLocation = NSPoint.zero
 
     var body: some View {
@@ -15,6 +18,7 @@ struct HistoryView: View {
         VStack(spacing: 0) {
             searchField
             if ClipboardAccess.isDenied { accessWarning }
+            if !answeredStartAtLogin && !StartAtLogin.isEnabled { startAtLoginOffer }
             if items.isEmpty { emptyState } else { list(items) }
             footer(count: items.count)
         }
@@ -80,6 +84,22 @@ struct HistoryView: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var startAtLoginOffer: some View {
+        HStack {
+            Text("Start Clippy at login?")
+            Spacer()
+            Button("Not Now") { answeredStartAtLogin = true }
+            Button("Start at Login") {
+                answeredStartAtLogin = true
+                onStartAtLogin()
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
     }
 
     private var accessWarning: some View {

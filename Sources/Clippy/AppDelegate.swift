@@ -3,6 +3,10 @@ import ClippyCore
 import ServiceManagement
 import UniformTypeIdentifiers
 
+enum StartAtLogin {
+    static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let client = PasteboardClient()
@@ -18,7 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private lazy var panel = HistoryPanel(
         browser: browser,
         onCopy: { [weak self] in self?.copy($0) },
-        onShowMenu: { [weak self] in self?.showOptions() }
+        onShowMenu: { [weak self] in self?.showOptions() },
+        onStartAtLogin: { [weak self] in self?.toggleStartAtLogin() }
     )
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
@@ -88,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         menu.addItem(withTitle: "Pause Recording", action: #selector(togglePaused), keyEquivalent: "")
         let ignored = menu.addItem(withTitle: "Ignored Apps", action: nil, keyEquivalent: "")
         ignored.submenu = makeIgnoredAppsMenu()
-        menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        menu.addItem(withTitle: "Start at Login", action: #selector(toggleStartAtLogin), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Clear History…", action: #selector(clearHistory), keyEquivalent: "")
         menu.addItem(.separator())
@@ -156,8 +161,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch menuItem.action {
         case #selector(togglePaused):
             menuItem.state = monitor.isPaused ? .on : .off
-        case #selector(toggleLaunchAtLogin):
-            menuItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        case #selector(toggleStartAtLogin):
+            menuItem.state = StartAtLogin.isEnabled ? .on : .off
         case #selector(clearHistory):
             return store.items.contains { !$0.isPinned }
         default:
@@ -174,15 +179,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         statusItem.button?.toolTip = monitor.isPaused ? "Clippy: paused" : "Clippy: clipboard history"
     }
 
-    @objc private func toggleLaunchAtLogin() {
+    @objc private func toggleStartAtLogin() {
         do {
-            switch SMAppService.mainApp.status {
-            case .enabled:
+            if StartAtLogin.isEnabled {
                 try SMAppService.mainApp.unregister()
-            case .requiresApproval:
-                SMAppService.openSystemSettingsLoginItems()
-            default:
+            } else {
                 try SMAppService.mainApp.register()
+                // Someone who switched Clippy off in System Settings has to switch it back on there.
+                if SMAppService.mainApp.status == .requiresApproval {
+                    SMAppService.openSystemSettingsLoginItems()
+                }
             }
         } catch {
             panel.close()
