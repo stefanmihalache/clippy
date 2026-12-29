@@ -22,6 +22,12 @@ struct HistoryView: View {
             if items.isEmpty { emptyState } else { list(items) }
             footer(count: items.count)
         }
+        // Glass has almost no edge of its own on a white window.
+        .overlay {
+            RoundedRectangle(cornerRadius: HistoryPanel.cornerRadius)
+                .strokeBorder(Color.primary.opacity(0.2))
+                .allowsHitTesting(false)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
             guard note.object is HistoryPanel else { return }
             lastMouseLocation = NSEvent.mouseLocation
@@ -31,8 +37,8 @@ struct HistoryView: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Search history", text: $browser.query)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
+            TextField("Search history", text: $browser.query, prompt: Text("Search history").foregroundStyle(Color.muted))
                 .textFieldStyle(.plain)
                 .focused($isSearchFocused)
         }
@@ -79,9 +85,9 @@ struct HistoryView: View {
         VStack(spacing: 6) {
             Image(systemName: browser.query.isEmpty ? "clipboard" : "magnifyingglass")
                 .font(.title)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.muted)
             Text(browser.query.isEmpty ? "Copy something and it shows up here" : "Nothing matches your search")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -125,10 +131,15 @@ struct HistoryView: View {
                 .accessibilityLabel("Options")
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.muted)
         .padding(.horizontal, 16)
         .frame(height: 36)
     }
+}
+
+private extension Color {
+    /// For less important text. The system's secondary and tertiary styles get too faint on glass.
+    static let muted = Color.primary.opacity(0.7)
 }
 
 private struct HistoryRow: View {
@@ -162,12 +173,12 @@ private struct HistoryRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Delete")
             } else if item.isPinned {
-                Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "pin.fill").font(.caption).foregroundStyle(Color.muted)
             }
             if let shortcut {
                 Text(shortcut)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(isSelected ? .secondary : .tertiary)
+                    .foregroundStyle(Color.muted)
             }
         }
         .padding(.horizontal, 8)
@@ -195,7 +206,7 @@ private struct Thumbnail: View {
             if let image {
                 Image(decorative: image, scale: 2).resizable().scaledToFit()
             } else {
-                Image(systemName: "photo").foregroundStyle(.secondary)
+                Image(systemName: "photo").foregroundStyle(Color.muted)
             }
         }
         .frame(width: 60, height: 40)

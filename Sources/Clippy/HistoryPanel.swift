@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor
 final class HistoryPanel: NSPanel {
     private static let size = NSSize(width: 360, height: 460)
-    private static let cornerRadius: CGFloat = 20
+    static let cornerRadius: CGFloat = 20
 
     private let browser: HistoryBrowser
     private let onCopy: (HistoryItem) -> Void
@@ -176,14 +176,15 @@ final class HistoryPanel: NSPanel {
 }
 
 private extension NSColor {
-    /// White text on dark glass needs a stronger tint when the desktop behind it is bright.
+    /// Slightly gray in light mode, so the panel doesn't vanish on a white window. White text
+    /// on dark glass needs a stronger tint when the desktop behind it is bright.
     /// On macOS 27 the glass darkens what's behind it by itself.
     static let panelTint = NSColor(name: nil) { appearance in
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         if #available(macOS 27, *) {
-            return isDark ? .clear : .white.withAlphaComponent(0.65)
+            return isDark ? .clear : NSColor(white: 0.92, alpha: 0.7)
         }
-        return isDark ? .black.withAlphaComponent(0.55) : .white.withAlphaComponent(0.5)
+        return isDark ? .black.withAlphaComponent(0.7) : NSColor(white: 0.92, alpha: 0.7)
     }
 }
 

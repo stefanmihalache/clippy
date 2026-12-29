@@ -1,23 +1,13 @@
 import AppKit
 
 extension NSImage {
-    /// A white clipboard. The dark outline keeps it visible on a light menu bar.
+    /// A solid clipboard. As a template, macOS draws it white on a dark menu bar and black on
+    /// a light one, like the icons next to it.
     static let menuBarClipboard: NSImage = {
-        let fill = symbol("clipboard.fill", color: .white)
-        let outline = symbol("clipboard", color: .black.withAlphaComponent(0.6))
-        let image = NSImage(size: fill.size, flipped: false) { rect in
-            fill.draw(in: rect)
-            outline.draw(in: rect)
-            return true
-        }
-        image.accessibilityDescription = "Clippy"
+        let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+        let image = NSImage(systemSymbolName: "clipboard.fill", accessibilityDescription: "Clippy")?
+            .withSymbolConfiguration(configuration) ?? NSImage()
+        image.isTemplate = true
         return image
     }()
-
-    private static func symbol(_ name: String, color: NSColor) -> NSImage {
-        let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
-            .applying(.init(paletteColors: [color]))
-        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(configuration) ?? NSImage()
-    }
 }

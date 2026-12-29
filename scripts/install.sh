@@ -29,7 +29,7 @@ main() {
   rm -rf "$app"
   mv "$temp/Clippy.app" "$app"
   open "$app"
-  echo 'Clippy is running. Look for the white clipboard in your menu bar.'
+  echo 'Clippy is running. Look for the clipboard in your menu bar.'
 }
 
 main
