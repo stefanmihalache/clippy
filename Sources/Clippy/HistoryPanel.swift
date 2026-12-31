@@ -2,7 +2,7 @@ import AppKit
 import ClippyCore
 import SwiftUI
 
-/// The drop-down under the menu bar icon. It takes keyboard input without
+/// The history, under the menu bar icon or in the middle of the screen. It takes keyboard input without
 /// activating Clippy, so the app you were typing in stays in front.
 @MainActor
 final class HistoryPanel: NSPanel {
@@ -10,13 +10,13 @@ final class HistoryPanel: NSPanel {
     static let cornerRadius: CGFloat = 20
 
     private let browser: HistoryBrowser
-    private let onCopy: (HistoryItem) -> Void
+    private let onCopy: (HistoryItem, _ asPlainText: Bool) -> Void
     private var outsideClickMonitor: Any?
     private var iconFrame = NSRect.zero
 
     init(
         browser: HistoryBrowser,
-        onCopy: @escaping (HistoryItem) -> Void,
+        onCopy: @escaping (HistoryItem, _ asPlainText: Bool) -> Void,
         onShowMenu: @escaping () -> Void,
         onStartAtLogin: @escaping () -> Void
     ) {
@@ -91,11 +91,27 @@ final class HistoryPanel: NSPanel {
     func show(below button: NSStatusBarButton) {
         guard let buttonWindow = button.window else { return }
         let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        iconFrame = anchor.insetBy(dx: -2, dy: -2)
         var origin = NSPoint(x: anchor.midX - Self.size.width / 2, y: anchor.minY - Self.size.height - 4)
         if let screen = (buttonWindow.screen ?? NSScreen.main)?.visibleFrame {
             origin.x = min(max(origin.x, screen.minX + 8), screen.maxX - Self.size.width - 8)
         }
+        show(at: origin, icon: anchor)
+    }
+
+    /// For the keyboard shortcut. The icon can be hidden or on another screen, so this goes by
+    /// the screen with the mouse instead.
+    func toggleCentered(icon button: NSStatusBarButton) {
+        if isVisible { return close() }
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        guard let area = screen?.visibleFrame else { return }
+        let origin = NSPoint(x: area.midX - Self.size.width / 2, y: area.midY - Self.size.height / 2)
+        let icon = button.window?.convertToScreen(button.convert(button.bounds, to: nil)) ?? .zero
+        show(at: origin, icon: icon)
+    }
+
+    private func show(at origin: NSPoint, icon: NSRect) {
+        iconFrame = icon.insetBy(dx: -2, dy: -2)
         setFrame(NSRect(origin: origin, size: Self.size), display: true)
 
         browser.reset()
@@ -142,31 +158,36 @@ final class HistoryPanel: NSPanel {
 
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key = event.specialKey
+        // ⌥ turns a copy into a plain text one.
+        let asPlainText = modifiers.contains(.option)
+        if modifiers == .command || modifiers == [.command, .option] {
+            if let number = Int(event.charactersIgnoringModifiers ?? ""), (1...9).contains(number) {
+                let visible = browser.visibleItems
+                if number <= visible.count { onCopy(visible[number - 1], asPlainText) }
+                return true
+            }
+        }
         if modifiers == .command {
             if key == .delete {
                 guard let item = browser.selectedItem else { return false }
                 browser.remove(item.id)
                 return true
             }
-            let characters = event.charactersIgnoringModifiers ?? ""
-            if characters == "p", let item = browser.selectedItem {
+            if event.charactersIgnoringModifiers == "p", let item = browser.selectedItem {
                 browser.store.togglePin(item.id)
                 return true
             }
-            if let number = Int(characters), (1...9).contains(number) {
-                let visible = browser.visibleItems
-                if number <= visible.count { onCopy(visible[number - 1]) }
-                return true
-            }
             return false
+        }
+        if modifiers.isEmpty || modifiers == .option, key == .carriageReturn || key == .enter {
+            if let item = browser.selectedItem { onCopy(item, asPlainText) }
+            return true
         }
         guard modifiers.isEmpty else { return false }
 
         switch key {
         case .upArrow?: browser.moveSelection(by: -1)
         case .downArrow?: browser.moveSelection(by: 1)
-        case .carriageReturn?, .enter?:
-            if let item = browser.selectedItem { onCopy(item) }
         default:
             guard event.keyCode == 53 else { return false } // Escape
             if browser.query.isEmpty { close() } else { browser.query = "" }

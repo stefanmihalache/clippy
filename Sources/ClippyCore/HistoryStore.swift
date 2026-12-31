@@ -42,7 +42,8 @@ public final class HistoryStore: ObservableObject {
             text: clip.text,
             fingerprint: clip.fingerprint,
             copiedAt: date,
-            isPinned: existing?.isPinned ?? false
+            isPinned: existing?.isPinned ?? false,
+            unpinnedAt: nil
         )
         do {
             let encoder = PropertyListEncoder()
@@ -64,10 +65,19 @@ public final class HistoryStore: ObservableObject {
         }
     }
 
-    public func togglePin(_ id: HistoryItem.ID) {
+    /// For an item that was picked from the history.
+    public func moveToTop(_ id: HistoryItem.ID, at date: Date = Date()) {
+        var updated = items
+        guard let index = updated.firstIndex(where: { $0.id == id }) else { return }
+        updated[index].copiedAt = date
+        update(updated)
+    }
+
+    public func togglePin(_ id: HistoryItem.ID, at date: Date = Date()) {
         var updated = items
         guard let index = updated.firstIndex(where: { $0.id == id }) else { return }
         updated[index].isPinned.toggle()
+        updated[index].unpinnedAt = updated[index].isPinned ? nil : date
         update(updated)
     }
 
@@ -78,6 +88,16 @@ public final class HistoryStore: ObservableObject {
     /// Removes everything except pinned items.
     public func clear() {
         update(items.filter(\.isPinned))
+    }
+
+    /// Unpinned items that were last copied, picked or unpinned before `cutoff`.
+    public func expiredItems(before cutoff: Date) -> [HistoryItem] {
+        items.filter { !$0.isPinned && max($0.copiedAt, $0.unpinnedAt ?? .distantPast) < cutoff }
+    }
+
+    public func removeExpired(before cutoff: Date) {
+        let expired = Set(expiredItems(before: cutoff).map(\.id))
+        if !expired.isEmpty { update(items.filter { !expired.contains($0.id) }) }
     }
 
     // MARK: - Storage

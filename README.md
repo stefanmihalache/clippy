@@ -22,19 +22,24 @@ The first time you open the history, Clippy offers to start at login. You can ch
 
 Copy things as usual. Click the clipboard icon to see them, then click one to put it back on the clipboard and paste it with <kbd>⌘V</kbd>.
 
+To open the history from any app, press <kbd>⌃⌘V</kbd>. It appears in the middle of the screen. Under **Shortcut** in the options menu you can switch to <kbd>⇧⌘V</kbd> or <kbd>⇧⌘C</kbd>, or turn it off.
+
 | Key | Action |
 | --- | --- |
 | Type | Search |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move through the list |
 | <kbd>↩</kbd> | Copy the selected item |
 | <kbd>⌘1</kbd> to <kbd>⌘9</kbd> | Copy one of the first nine items |
+| <kbd>⌥↩</kbd>, <kbd>⌥⌘1</kbd> to <kbd>⌥⌘9</kbd> or <kbd>⌥</kbd>-click | Copy as plain text, without formatting |
 | <kbd>⌘P</kbd> | Pin or unpin, which keeps the item at the top |
 | <kbd>⌘⌫</kbd> | Delete the item |
 | <kbd>esc</kbd> | Clear the search, then close |
 
-Right-click the clipboard icon, or click the gear, to pause recording, choose apps to ignore, clear the history or quit.
+Right-click the clipboard icon, or click the gear, to pause recording, choose apps to ignore, change the shortcut, set up auto-clear, clear the history or quit.
 
 Clippy keeps text (with its formatting), images and files. It remembers the last 200 items plus everything you pin, and skips anything over 50 MB. Search looks at the first 5,000 characters of each item.
+
+To delete old items by themselves, choose a day, a week or a month under **Auto-Clear** in the options menu. The time counts from when you last copied, picked or unpinned an item. Pinned items stay. It is off until you turn it on.
 
 ## Privacy
 

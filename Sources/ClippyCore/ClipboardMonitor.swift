@@ -43,6 +43,17 @@ public final class ClipboardMonitor {
         activeApp = bundleID
     }
 
+    /// Puts a history item back on the clipboard and moves it to the top. Returns false if its
+    /// contents can't be read. This doesn't count as a new copy: recording a plain text one
+    /// would replace the saved item and lose its formatting.
+    public func copy(_ item: HistoryItem, asPlainText: Bool) -> Bool {
+        guard let payload = store.payload(for: item.id) else { return false }
+        check()
+        lastChangeCount = client.write(asPlainText ? payload.withoutFormatting : payload)
+        store.moveToTop(item.id)
+        return true
+    }
+
     public func check() {
         let changeCount = client.changeCount
         guard changeCount != lastChangeCount else { return }

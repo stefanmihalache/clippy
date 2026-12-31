@@ -12,6 +12,13 @@ public struct ClipPayload: Codable, Equatable, Sendable {
         self.fileURLs = fileURLs
     }
 
+    /// Without formatting. Images and files have no plain version and stay as they are.
+    public var withoutFormatting: ClipPayload {
+        let type = "public.utf8-plain-text"
+        guard let text = representations[type] else { return self }
+        return ClipPayload(representations: [type: text])
+    }
+
     public var byteCount: Int {
         representations.values.reduce(0) { $0 + $1.count }
     }
@@ -73,6 +80,9 @@ public struct HistoryItem: Codable, Identifiable, Equatable, Sendable {
     public let fingerprint: String
     public var copiedAt: Date
     public var isPinned: Bool
+    /// Auto-clear counts from here, so unpinning an old item doesn't delete it right away.
+    /// Missing in histories saved before 0.2.0.
+    public var unpinnedAt: Date?
 
     /// The text on a single line, for the list.
     public var title: String {

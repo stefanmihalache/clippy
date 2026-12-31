@@ -4,7 +4,7 @@ import SwiftUI
 
 struct HistoryView: View {
     @ObservedObject var browser: HistoryBrowser
-    let onCopy: (HistoryItem) -> Void
+    let onCopy: (HistoryItem, _ asPlainText: Bool) -> Void
     let onShowMenu: () -> Void
     let onStartAtLogin: () -> Void
 
@@ -57,7 +57,7 @@ struct HistoryView: View {
                             shortcut: index < 9 ? "⌘\(index + 1)" : nil,
                             isSelected: item.id == browser.selectedID,
                             store: browser.store,
-                            onCopy: { onCopy(item) },
+                            onCopy: { onCopy(item, NSEvent.modifierFlags.contains(.option)) },
                             onTogglePin: { browser.store.togglePin(item.id) },
                             onRemove: { browser.remove(item.id) }
                         )
@@ -124,7 +124,7 @@ struct HistoryView: View {
         HStack {
             Text(count == 1 ? "1 item" : "\(count) items")
             Spacer()
-            Text("↩ copy   ⌘P pin   ⌘⌫ delete")
+            Text("↩ copy   ⌥↩ plain   ⌘P pin   ⌘⌫ delete")
             Spacer()
             Button(action: onShowMenu) { Image(systemName: "gearshape") }
                 .buttonStyle(.plain)

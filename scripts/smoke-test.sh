@@ -161,5 +161,24 @@ open_history
 command_key 'keystroke "1"' # Pinned items come first, also after a relaunch.
 expect_clipboard 'Meet at the coffee place at 10:30'
 
+# The shortcut opens the history, and ⌥↩ copies without losing the saved formatting.
+shortcut() { osascript -e 'tell application "System Events"' -e 'keystroke "v" using {control down, command down}' -e 'key up command' -e 'key up control' -e 'end tell'; }
+has_html() { osascript -e 'clipboard info' | grep -q HTML; }
+has_no_html() { ! has_html; }
+recorded osascript -e 'set the clipboard to {string:"Bold", «class HTML»:«data HTML3C623E426F6C643C2F623E»}'
+has_html || fail 'the test copy has no formatting'
+shortcut; expect_open
+screencapture -x "$shots/shortcut.png"
+shortcut; expect_closed
+shortcut; expect_open
+key 'key code 36 using option down'; key 'key up option'
+expect_clipboard 'Bold'
+expect_closed
+has_no_html || fail 'the plain text copy kept its formatting'
+shortcut; expect_open
+key 'key code 36'
+expect_closed
+wait_for has_html
+
 ps -o rss=,%cpu= -p "$(pgrep -x Clippy)" | awk '{printf "Memory: %.0f MB, CPU: %s%%\n", $1 / 1024, $2}'
 echo 'Smoke test passed'

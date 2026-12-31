@@ -107,4 +107,41 @@ final class HistoryTests: XCTestCase {
         browser.remove(browser.visibleItems[1].id)
         XCTAssertEqual(browser.selectedItem?.text, "c")
     }
+
+    func testExpiredItemsAreRemovedButPinsStay() throws {
+        let store = makeStore(["pinned", "old", "new"]) // Copied at 0, 1 and 2 seconds.
+        store.togglePin(store.items[2].id)
+        store.removeExpired(before: Date(timeIntervalSince1970: 2))
+        XCTAssertEqual(store.items.map(\.text), ["pinned", "new"])
+        XCTAssertEqual(try payloadFileCount(), 2)
+    }
+
+    func testUnpinningOrPickingAnOldItemRestartsItsTime() {
+        let store = makeStore(["unpinned", "picked", "old"])
+        let unpinned = store.items[2].id
+        store.togglePin(unpinned)
+        store.togglePin(unpinned, at: Date(timeIntervalSince1970: 100))
+        store.moveToTop(store.items[1].id, at: Date(timeIntervalSince1970: 100))
+        store.removeExpired(before: Date(timeIntervalSince1970: 50))
+        XCTAssertEqual(store.items.map(\.text), ["picked", "unpinned"])
+    }
+
+    func testAutoClearIsOffUntilChosen() {
+        let suite = UUID().uuidString
+        let userDefaults = UserDefaults(suiteName: suite)!
+        defer { userDefaults.removePersistentDomain(forName: suite) }
+        XCTAssertNil(AutoClear.saved(in: userDefaults).cutoff())
+        AutoClear.week.save(in: userDefaults)
+        let now = Date(timeIntervalSince1970: 8 * 86_400)
+        XCTAssertEqual(AutoClear.saved(in: userDefaults).cutoff(now: now), Date(timeIntervalSince1970: 86_400))
+    }
+
+    func testHistorySavedBeforeUnpinnedAtExistedStillLoads() throws {
+        _ = makeStore()
+        let index = """
+        [{"id":"\(UUID().uuidString)","kind":"text","text":"a","fingerprint":"text:1","copiedAt":0,"isPinned":false}]
+        """
+        try Data(index.utf8).write(to: directory.appendingPathComponent("index.json"))
+        XCTAssertEqual(HistoryStore(directory: directory).items.map(\.text), ["a"])
+    }
 }

@@ -41,17 +41,20 @@ public struct PasteboardClient {
         return clip
     }
 
-    public func write(_ payload: ClipPayload) {
-        pasteboard.clearContents()
+    /// Returns the change count of this write. Only clearing moves it, filling doesn't.
+    @discardableResult
+    public func write(_ payload: ClipPayload) -> Int {
+        let changeCount = pasteboard.clearContents()
         if !payload.fileURLs.isEmpty {
             pasteboard.writeObjects(payload.fileURLs as [NSURL])
-            return
+            return changeCount
         }
         let item = NSPasteboardItem()
         for (type, data) in payload.representations {
             item.setData(data, forType: NSPasteboard.PasteboardType(type))
         }
         pasteboard.writeObjects([item])
+        return changeCount
     }
 
     private func readFiles() -> Clip? {
