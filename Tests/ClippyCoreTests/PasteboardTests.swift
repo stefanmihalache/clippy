@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import XCTest
 @testable import ClippyCore
 
@@ -68,15 +69,15 @@ final class PasteboardTests: XCTestCase {
         XCTAssertNil(client.read())
     }
 
-    private func withMonitor(activeApp: String? = nil, _ body: (ClipboardMonitor, HistoryStore, IgnoredApps) -> Void) {
+    private func withMonitor(activeApp: String? = nil, _ body: (ClipboardMonitor, HistoryStore, IgnoredApps) throws -> Void) rethrows {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = HistoryStore(directory: directory)
+        let store = HistoryStore(directory: directory, key: SymmetricKey(size: .bits256))
         let suite = UUID().uuidString
         let userDefaults = UserDefaults(suiteName: suite)!
         defer { userDefaults.removePersistentDomain(forName: suite) }
         let ignoredApps = IgnoredApps(userDefaults: userDefaults)
-        body(ClipboardMonitor(client: client, store: store, ignoredApps: ignoredApps, activeApp: activeApp), store, ignoredApps)
+        try body(ClipboardMonitor(client: client, store: store, ignoredApps: ignoredApps, activeApp: activeApp), store, ignoredApps)
     }
 
     func testIgnoredAppsAreSkippedEvenWhenSwitchingAppsQuickly() {
@@ -131,5 +132,35 @@ final class PasteboardTests: XCTestCase {
             monitor.check()
             XCTAssertEqual(store.items.map(\.text), ["one"])
         }
+    }
+
+    func testPlainTextCopyKeepsTheSavedFormatting() throws {
+        try withMonitor { monitor, store, _ in
+            put([.string: Data("hi".utf8), .html: Data("<b>hi</b>".utf8)])
+            monitor.check()
+            put([.string: Data("newer".utf8)])
+            monitor.check()
+
+            let item = store.items[1]
+            XCTAssertTrue(monitor.copy(item, asPlainText: true))
+            XCTAssertEqual(pasteboard.string(forType: .string), "hi")
+            XCTAssertNil(pasteboard.data(forType: .html))
+
+            monitor.check()
+            XCTAssertEqual(store.items.map(\.text), ["hi", "newer"])
+            let saved = try XCTUnwrap(store.payload(for: item.id))
+            XCTAssertEqual(saved.representations["public.html"], Data("<b>hi</b>".utf8))
+
+            put([.string: Data("next".utf8)])
+            monitor.check()
+            XCTAssertEqual(store.items.first?.text, "next")
+        }
+    }
+
+    func testPlainTextLeavesImagesAndFilesAlone() {
+        let image = ClipPayload(representations: ["public.png": Data([1])])
+        let files = ClipPayload(fileURLs: [URL(fileURLWithPath: "/tmp/a")])
+        XCTAssertEqual(image.withoutFormatting, image)
+        XCTAssertEqual(files.withoutFormatting, files)
     }
 }

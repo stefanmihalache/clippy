@@ -9,6 +9,9 @@ public final class HistoryBrowser: ObservableObject {
     }
     @Published public var selectedID: HistoryItem.ID?
 
+    /// Whether all of the selected item is shown next to the list.
+    @Published public var isPreviewing = false
+
     public let store: HistoryStore
     private var storeChanges: AnyCancellable?
 
@@ -31,6 +34,7 @@ public final class HistoryBrowser: ObservableObject {
 
     public func reset() {
         query = ""
+        isPreviewing = false
         selectFirst()
     }
 
