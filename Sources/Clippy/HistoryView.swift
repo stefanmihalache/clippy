@@ -4,24 +4,33 @@ import SwiftUI
 
 struct HistoryView: View {
     @ObservedObject var browser: HistoryBrowser
-    let onCopy: (HistoryItem, _ asPlainText: Bool) -> Void
+    let onCopy: (HistoryItem, _ withOption: Bool) -> Void
     let onShowMenu: () -> Void
     let onStartAtLogin: () -> Void
+    let onAutoPaste: () -> Void
 
     @FocusState private var isSearchFocused: Bool
     /// Asked once, in the panel. After that the setting lives in the options menu.
     @AppStorage("answeredStartAtLogin") private var answeredStartAtLogin = false
+    @AppStorage(Preferences.answeredAutoPasteKey) private var answeredAutoPaste = false
+    @AppStorage(Preferences.autoPasteKey) private var autoPaste = false
+    @AppStorage(Preferences.plainTextKey) private var plainText = true
     @State private var lastMouseLocation = NSPoint.zero
 
     var body: some View {
-        let items = browser.visibleItems
-        VStack(spacing: 0) {
-            searchField
-            if let warning = ClipboardAccess.warning { accessWarning(warning) }
-            if !answeredStartAtLogin && !StartAtLogin.isEnabled { startAtLoginOffer }
-            if items.isEmpty { emptyState } else { list(items) }
-            footer(count: items.count)
+        HStack(spacing: 0) {
+            history(browser.visibleItems)
+                .frame(width: HistoryPanel.size.width)
+            if browser.isPreviewing {
+                Divider()
+                if let item = browser.selectedItem {
+                    PreviewPane(item: item, store: browser.store)
+                } else {
+                    Color.clear
+                }
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         // Glass has almost no edge of its own on a white window.
         .overlay {
             RoundedRectangle(cornerRadius: HistoryPanel.cornerRadius)
@@ -32,6 +41,22 @@ struct HistoryView: View {
             guard note.object is HistoryPanel else { return }
             lastMouseLocation = NSEvent.mouseLocation
             isSearchFocused = true
+        }
+    }
+
+    private func history(_ items: [HistoryItem]) -> some View {
+        VStack(spacing: 0) {
+            searchField
+            if let warning = ClipboardAccess.warning { accessWarning(warning) }
+            if autoPaste && !AutoPaste.isAllowed { autoPasteWarning }
+            // One question at a time.
+            if !answeredStartAtLogin && !StartAtLogin.isEnabled {
+                startAtLoginOffer
+            } else if !answeredAutoPaste && !autoPaste {
+                autoPasteOffer
+            }
+            if items.isEmpty { emptyState } else { list(items) }
+            footer(count: items.count)
         }
     }
 
@@ -59,7 +84,8 @@ struct HistoryView: View {
                             store: browser.store,
                             onCopy: { onCopy(item, NSEvent.modifierFlags.contains(.option)) },
                             onTogglePin: { browser.store.togglePin(item.id) },
-                            onRemove: { browser.remove(item.id) }
+                            onRemove: { browser.remove(item.id) },
+                            onPreview: { browser.isPreviewing.toggle() }
                         )
                         .onHover { if $0 { selectUnderMouse(item) } }
                     }
@@ -108,11 +134,40 @@ struct HistoryView: View {
         .padding(.bottom, 10)
     }
 
+    private var autoPasteOffer: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Paste items as soon as you pick them? For this, macOS needs you to let Clippy control your Mac.")
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Not Now") { answeredAutoPaste = true }
+                Button("Turn On", action: onAutoPaste)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+
+    private var autoPasteWarning: some View {
+        warning(AutoPaste.permissionHint) {
+            Button("Open System Settings") { AutoPaste.openSettings() }
+            Button("Reopen Clippy") { AutoPaste.reopenClippy() }
+        }
+    }
+
     private func accessWarning(_ message: String) -> some View {
+        warning(message) {
+            Button("Open System Settings") { ClipboardAccess.openSettings() }
+        }
+    }
+
+    private func warning(_ message: String, @ViewBuilder buttons: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Open System Settings") { ClipboardAccess.openSettings() }
+            HStack { buttons() }
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,7 +179,8 @@ struct HistoryView: View {
         HStack {
             Text(count == 1 ? "1 item" : "\(count) items")
             Spacer()
-            Text("↩ copy   ⌥↩ plain   ⌘P pin   ⌘⌫ delete")
+            Text("↩ \(autoPaste ? "paste" : "copy")   ⌥↩ \(plainText ? "formatted" : "plain")   space preview")
+                .lineLimit(1)
             Spacer()
             Button(action: onShowMenu) { Image(systemName: "gearshape") }
                 .buttonStyle(.plain)
@@ -137,7 +193,7 @@ struct HistoryView: View {
     }
 }
 
-private extension Color {
+extension Color {
     /// For less important text. The system's secondary and tertiary styles get too faint on glass.
     static let muted = Color.primary.opacity(0.7)
 }
@@ -150,6 +206,7 @@ private struct HistoryRow: View {
     let onCopy: () -> Void
     let onTogglePin: () -> Void
     let onRemove: () -> Void
+    let onPreview: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -166,6 +223,9 @@ private struct HistoryRow: View {
             .help(String(item.text.prefix(1_000)))
 
             if isSelected {
+                Button(action: onPreview) { Image(systemName: "eye") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Preview")
                 Button(action: onTogglePin) { Image(systemName: item.isPinned ? "pin.slash" : "pin") }
                     .buttonStyle(.plain)
                     .accessibilityLabel(item.isPinned ? "Unpin" : "Pin")

@@ -1,24 +1,30 @@
 import AppKit
 import ClippyCore
+import Combine
 import SwiftUI
 
 /// The history, under the menu bar icon or in the middle of the screen. It takes keyboard input without
 /// activating Clippy, so the app you were typing in stays in front.
 @MainActor
 final class HistoryPanel: NSPanel {
-    private static let size = NSSize(width: 360, height: 460)
+    static let size = NSSize(width: 360, height: 460)
+    private static let previewWidth: CGFloat = 420
     static let cornerRadius: CGFloat = 20
 
     private let browser: HistoryBrowser
-    private let onCopy: (HistoryItem, _ asPlainText: Bool) -> Void
+    private let onCopy: (HistoryItem, _ withOption: Bool) -> Void
     private var outsideClickMonitor: Any?
+    private var previewChanges: AnyCancellable?
+    /// Where the list was before the preview made the panel wider.
+    private var listX: CGFloat = 0
     private var iconFrame = NSRect.zero
 
     init(
         browser: HistoryBrowser,
-        onCopy: @escaping (HistoryItem, _ asPlainText: Bool) -> Void,
+        onCopy: @escaping (HistoryItem, _ withOption: Bool) -> Void,
         onShowMenu: @escaping () -> Void,
-        onStartAtLogin: @escaping () -> Void
+        onStartAtLogin: @escaping () -> Void,
+        onAutoPaste: @escaping () -> Void
     ) {
         self.browser = browser
         self.onCopy = onCopy
@@ -41,9 +47,15 @@ final class HistoryPanel: NSPanel {
             browser: browser,
             onCopy: onCopy,
             onShowMenu: onShowMenu,
-            onStartAtLogin: onStartAtLogin
+            onStartAtLogin: onStartAtLogin,
+            onAutoPaste: onAutoPaste
         ))
+        host.sizingOptions = [] // The panel sets its own size.
         contentView = Self.glass(around: host)
+
+        previewChanges = browser.$isPreviewing.removeDuplicates().sink { [weak self] isPreviewing in
+            MainActor.assumeIsolated { self?.resize(previewing: isPreviewing) }
+        }
 
         // Together with clicks outside, this covers every way of moving on to something else.
         // Closing whenever the panel loses the keyboard would be simpler, but a notification
@@ -112,9 +124,9 @@ final class HistoryPanel: NSPanel {
 
     private func show(at origin: NSPoint, icon: NSRect) {
         iconFrame = icon.insetBy(dx: -2, dy: -2)
-        setFrame(NSRect(origin: origin, size: Self.size), display: true)
-
         browser.reset()
+        listX = origin.x
+        setFrame(NSRect(origin: origin, size: Self.size), display: true)
         makeKeyAndOrderFront(nil)
         // The first shadow is computed before the glass is drawn, which leaves dark corners.
         DispatchQueue.main.async { [weak self] in self?.invalidateShadow() }
@@ -130,6 +142,15 @@ final class HistoryPanel: NSPanel {
                 }
             }
         }
+    }
+
+    /// The preview goes to the right of the list. Near the edge of the screen both move left.
+    private func resize(previewing: Bool) {
+        guard isVisible, let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        let width = Self.size.width + (previewing ? Self.previewWidth : 0)
+        let x = max(min(listX, area.maxX - width - 8), area.minX + 8)
+        setFrame(NSRect(x: x, y: frame.minY, width: width, height: Self.size.height), display: true)
+        DispatchQueue.main.async { [weak self] in self?.invalidateShadow() }
     }
 
     @objc private func movedOn() {
@@ -158,12 +179,12 @@ final class HistoryPanel: NSPanel {
 
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key = event.specialKey
-        // ⌥ turns a copy into a plain text one.
-        let asPlainText = modifiers.contains(.option)
+        // ⌥ switches between plain and formatted.
+        let withOption = modifiers.contains(.option)
         if modifiers == .command || modifiers == [.command, .option] {
             if let number = Int(event.charactersIgnoringModifiers ?? ""), (1...9).contains(number) {
                 let visible = browser.visibleItems
-                if number <= visible.count { onCopy(visible[number - 1], asPlainText) }
+                if number <= visible.count { onCopy(visible[number - 1], withOption) }
                 return true
             }
         }
@@ -173,6 +194,10 @@ final class HistoryPanel: NSPanel {
                 browser.remove(item.id)
                 return true
             }
+            if event.charactersIgnoringModifiers == "y" {
+                browser.isPreviewing.toggle()
+                return true
+            }
             if event.charactersIgnoringModifiers == "p", let item = browser.selectedItem {
                 browser.store.togglePin(item.id)
                 return true
@@ -180,17 +205,29 @@ final class HistoryPanel: NSPanel {
             return false
         }
         if modifiers.isEmpty || modifiers == .option, key == .carriageReturn || key == .enter {
-            if let item = browser.selectedItem { onCopy(item, asPlainText) }
+            if let item = browser.selectedItem { onCopy(item, withOption) }
             return true
         }
         guard modifiers.isEmpty else { return false }
+
+        // Space previews, like in Finder, unless it is part of a search.
+        if event.charactersIgnoringModifiers == " ", browser.query.isEmpty {
+            browser.isPreviewing.toggle()
+            return true
+        }
 
         switch key {
         case .upArrow?: browser.moveSelection(by: -1)
         case .downArrow?: browser.moveSelection(by: 1)
         default:
             guard event.keyCode == 53 else { return false } // Escape
-            if browser.query.isEmpty { close() } else { browser.query = "" }
+            if browser.isPreviewing {
+                browser.isPreviewing = false
+            } else if browser.query.isEmpty {
+                close()
+            } else {
+                browser.query = ""
+            }
         }
         return true
     }

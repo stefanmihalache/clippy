@@ -14,10 +14,15 @@ public struct ClipPayload: Codable, Equatable, Sendable {
 
     /// Without formatting. Images and files have no plain version and stay as they are.
     public var withoutFormatting: ClipPayload {
-        let type = "public.utf8-plain-text"
-        guard let text = representations[type] else { return self }
-        return ClipPayload(representations: [type: text])
+        guard let text = representations[Self.plainTextType] else { return self }
+        return ClipPayload(representations: [Self.plainTextType: text])
     }
+
+    public var plainText: String? {
+        representations[Self.plainTextType].map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    private static let plainTextType = "public.utf8-plain-text"
 
     public var byteCount: Int {
         representations.values.reduce(0) { $0 + $1.count }

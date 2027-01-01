@@ -63,7 +63,8 @@ panel_count_is() { [ "$(ui 'count windows')" = "$1" ]; }
 expect_open() { wait_for panel_count_is 1; }
 open_history() { click_icon; expect_open; }
 expect_closed() { wait_for panel_count_is 0; }
-item_count() { grep -o '"fingerprint"' "$data/index.json" 2>/dev/null | wc -l || true; }
+# The index is encrypted, but every item has one file.
+item_count() { find "$data/payloads" -type f 2>/dev/null | wc -l || true; }
 has_more_items_than() { [ "$(item_count)" -gt "$1" ]; }
 # Runs a command that copies something new, and waits until Clippy recorded it.
 recorded() { local before; before=$(item_count); "$@"; wait_for has_more_items_than "$before"; }
@@ -75,6 +76,10 @@ expect_clipboard() { wait_for clipboard_is "$1"; sleep 2; } # Clippy then moves 
 wallpaper=$(find '/System/Library/Desktop Pictures' -maxdepth 1 -name '*.heic' | head -1)
 osascript -e "tell application \"System Events\" to set picture of every desktop to \"$wallpaper\"" || true
 
+# The offer to paste automatically would move the rows that get clicked below.
+skip_offer() { defaults write io.github.stefanmihalache.clippy answeredAutoPaste -bool true; }
+
+skip_offer
 launch
 recorded copy 'Meet at the coffee place at 10:30'
 recorded copy 'https://github.com/p0deje/Maccy'
@@ -147,36 +152,41 @@ screencapture -x "$shots/ignored-apps.png"
 key 'key code 36' # The first entry ignores the app in front, which is Finder here.
 wait_for finder_is_ignored
 key 'key code 53'; expect_closed
+before=$(item_count)
 copy 'copied while Finder is ignored'; sleep 3
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 2
 open_history
 screencapture -x "$shots/dark.png"
 key 'key code 53'
-! grep -q 'Finder is ignored' "$data/index.json" || fail 'a copy from an ignored app was recorded'
+[ "$(item_count)" = "$before" ] || fail 'a copy from an ignored app was recorded'
+! grep -rq coffee "$data" || fail 'the history is not encrypted'
 
 pkill -x Clippy; sleep 1
 defaults delete io.github.stefanmihalache.clippy
+skip_offer
 launch
 open_history
 command_key 'keystroke "1"' # Pinned items come first, also after a relaunch.
 expect_clipboard 'Meet at the coffee place at 10:30'
 
-# The shortcut opens the history, and ⌥↩ copies without losing the saved formatting.
+# The shortcut opens the history. ↩ copies plain text without losing the saved formatting, ⌥↩ keeps it.
 shortcut() { osascript -e 'tell application "System Events"' -e 'keystroke "v" using {control down, command down}' -e 'key up command' -e 'key up control' -e 'end tell'; }
 has_html() { osascript -e 'clipboard info' | grep -q HTML; }
 has_no_html() { ! has_html; }
 recorded osascript -e 'set the clipboard to {string:"Bold", «class HTML»:«data HTML3C623E426F6C643C2F623E»}'
 has_html || fail 'the test copy has no formatting'
 shortcut; expect_open
-screencapture -x "$shots/shortcut.png"
+key 'keystroke " "'; sleep 2
+screencapture -x "$shots/preview.png"
+key 'key code 53'; expect_open # Escape only closes the preview.
 shortcut; expect_closed
 shortcut; expect_open
-key 'key code 36 using option down'; key 'key up option'
+key 'key code 36'
 expect_clipboard 'Bold'
 expect_closed
 has_no_html || fail 'the plain text copy kept its formatting'
 shortcut; expect_open
-key 'key code 36'
+key 'key code 36 using option down'; key 'key up option'
 expect_closed
 wait_for has_html
 

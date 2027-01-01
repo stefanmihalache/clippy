@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import XCTest
 @testable import ClippyCore
 
@@ -71,7 +72,7 @@ final class PasteboardTests: XCTestCase {
     private func withMonitor(activeApp: String? = nil, _ body: (ClipboardMonitor, HistoryStore, IgnoredApps) throws -> Void) rethrows {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = HistoryStore(directory: directory)
+        let store = HistoryStore(directory: directory, key: SymmetricKey(size: .bits256))
         let suite = UUID().uuidString
         let userDefaults = UserDefaults(suiteName: suite)!
         defer { userDefaults.removePersistentDomain(forName: suite) }
